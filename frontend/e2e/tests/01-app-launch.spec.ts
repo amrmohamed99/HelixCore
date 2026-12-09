@@ -42,7 +42,7 @@ test.describe('App Launch', () => {
        array in src/components/layout/Sidebar.tsx. */
     const expected = [
       '/dashboard', '/projects',
-      '/fetch', '/prepare', '/pocket', '/batch', '/filters', '/analogs', '/fragments',
+      '/fetch', '/viewer', '/prepare', '/pocket', '/batch', '/filters', '/analogs', '/fragments',
       '/minimize', '/convert', '/pipeline',
       '/docking', '/similarity', '/oracle', '/admet', '/pharmacophore', '/scaffold',
       '/results', '/compare', '/cluster',

@@ -44,7 +44,7 @@ def test_openapi_schema_builds_with_multi_target_contract():
     """All documented routes, including multi-target docking, resolve cleanly."""
     schema = app.openapi()
 
-    assert schema["info"]["version"] == "3.0.0"
+    assert schema["info"]["version"] == "1.0.0"
     assert "/api/docking/multi-target" in schema["paths"]
     operation = schema["paths"]["/api/docking/multi-target"]["post"]
     assert operation["responses"]["200"]["content"]["application/json"]["schema"]
@@ -415,7 +415,7 @@ def test_health_probe_and_scientific_routes_are_open():
         protected = client.get("/api/system/stats")
 
     assert health.status_code == 200
-    assert health.json() == {"status": "online", "version": "3.0.0"}
+    assert health.json() == {"status": "online", "version": "1.0.0"}
     assert protected.status_code != 403
 
 

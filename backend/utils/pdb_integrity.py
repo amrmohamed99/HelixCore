@@ -28,7 +28,7 @@ def analyze_pdb_integrity(pdb_path: str) -> dict[str, Any]:
     atom_count = 0
     model_count = 0
 
-    with open(pdb_path, "r") as f:
+    with open(pdb_path, "r", encoding="utf-8-sig", errors="replace") as f:
         for line in f:
             if line.startswith("MODEL "):
                 model_count += 1

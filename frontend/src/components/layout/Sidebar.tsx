@@ -31,6 +31,7 @@ const navCategories: NavCategory[] = [
     title: 'PREPARATION',
     items: [
       { path: '/fetch', label: 'PDB Fetch', emoji: '🔬', pipelineKey: 'fetch' },
+      { path: '/viewer', label: '3D Viewer', emoji: '🧊', isNew: true },
       { path: '/prepare', label: 'Prepare Receptor', emoji: '🧹', isNew: true },
       { path: '/pocket', label: 'Pocket Analysis', emoji: '🎯', pipelineKey: 'pocket' },
       { path: '/batch', label: 'Batch Generate', emoji: '⚗️', pipelineKey: 'batch' },
@@ -119,7 +120,8 @@ export default function Sidebar({ onStartTour }: SidebarProps) {
       </nav>
 
       <div className={styles.footer}>
-        <button className={styles.kernelToggle} onClick={toggleDock} title={collapsed ? 'Kernel' : undefined} data-tour="kernel-toggle">
+        <button className={styles.kernelToggle} onClick={toggleDock} aria-label="Kernel" aria-expanded={state.dockOpen}
+          title={collapsed ? 'Kernel' : undefined} data-tour="kernel-toggle">
           <span>⚙️</span>
           {!collapsed && <span>Kernel</span>}
           <span
@@ -136,8 +138,9 @@ export default function Sidebar({ onStartTour }: SidebarProps) {
             {!collapsed && <span>Tour Guide</span>}
           </button>
         )}
-        <button className={styles.collapseBtn} onClick={toggleSidebar} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-          <span className={collapsed ? styles.expandIcon : styles.collapseIcon}>‹</span>
+        <button className={styles.collapseBtn} onClick={toggleSidebar} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
+          <span aria-hidden="true" className={collapsed ? styles.expandIcon : styles.collapseIcon}>‹</span>
         </button>
       </div>
     </aside>

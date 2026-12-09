@@ -1,4 +1,4 @@
-# Helix Core v3.0.0 — FastAPI Backend
+# Helix Core — FastAPI Backend
 # requirements.txt
 
 fastapi>=0.111.0

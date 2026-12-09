@@ -10,6 +10,11 @@ export interface ElectronAPI {
   isMaximized: () => Promise<boolean>
   selectFile: (filters?: FileFilter[]) => Promise<string | null>
   selectDirectory: () => Promise<string | null>
+  chooseProjectVina: () => Promise<string | null>
+  resetProjectVina: () => Promise<void>
+  saveProjectArchive: (id: string, filename: string) => Promise<boolean>
+  readDockingDraft?: (id: string) => Promise<string | null | undefined>
+  writeDockingDraft?: (id: string, raw: string | null) => Promise<void>
   getAppVersion: () => Promise<string>
   getPlatform: () => Promise<string>
   getBasePath: () => Promise<string>

@@ -1,95 +1,88 @@
-; ============================================================
-;  Helix Core v3.0.0 -- Smart Portable Launcher
-;
-;  First launch:  shows splash, extracts to %APPDATA%\HelixCoreApp\
-;  Next launches: detects version marker -> instant launch
-;  New version:   cleans old cache -> extracts fresh
-;
-;  Sets PORTABLE_EXECUTABLE_DIR so the workspace (output files)
-;  is created next to wherever the user placed this exe.
-; ============================================================
-
+; Extract privately under Local AppData instead of the caller's TEMP. Keep the
+; workspace beside the downloaded EXE, and discard only this launch's payload.
 !include "FileFunc.nsh"
-!include "LogicLib.nsh"
 
-; --- Configuration ---
-!define APP_NAME      "Helix Core"
-!define APP_VERSION   "3.0.0"
-!define CACHE_REV     "3"
-!define APP_EXE       "Helix Core.exe"
-!define CACHE_DIR     "$APPDATA\HelixCoreApp"
-!define MARKER        ".v${APP_VERSION}-${CACHE_REV}"
-!define SPLASH_DONE   "$TEMP\helix_splash_done"
+!ifndef APP_VERSION
+  !error "Use build_portable.ps1 to supply the version and verified payload."
+!endif
+!ifndef APP_PAYLOAD
+  !error "Missing APP_PAYLOAD."
+!endif
+!ifndef APP_OUTPUT
+  !error "Missing APP_OUTPUT."
+!endif
+!ifndef MAX_EXTRACT_ROOT
+  !error "Missing calculated extraction root length limit."
+!endif
 
-; --- Output ---
-Name "${APP_NAME}"
-OutFile "HelixCore-3.0.0-portable.exe"
+Name "Helix Core"
+OutFile "${APP_OUTPUT}"
 Icon "frontend\resources\icon.ico"
 Unicode True
 RequestExecutionLevel user
-SilentInstall silent
-
-; --- Compression ---
+AutoCloseWindow true
+ShowInstDetails nevershow
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
+SetOverwrite on
+VIProductVersion "${APP_VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "Helix Core"
+VIAddVersionKey /LANG=1033 "FileDescription" "Helix Core Portable"
+VIAddVersionKey /LANG=1033 "FileVersion" "${APP_VERSION}"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Copyright (c) 2026 Amr Mohamed"
 
-; ============================================================
-;  .onInit -- instant launch if cache is valid
-; ============================================================
+Var ExtractRoot
+Var ExitStatus
 
-Function .onInit
-  ; Cache hit: marker + exe both exist -> launch immediately
-  ${If} ${FileExists} "${CACHE_DIR}\${MARKER}"
-    ${If} ${FileExists} "${CACHE_DIR}\${APP_EXE}"
-      System::Call 'Kernel32::SetEnvironmentVariable(t "PORTABLE_EXECUTABLE_DIR", t "$EXEDIR")i'
-      SetOutPath "${CACHE_DIR}"
-      Exec '"${CACHE_DIR}\${APP_EXE}"'
-      Quit
-    ${EndIf}
-  ${EndIf}
+Page instfiles
 
-  ; Cache stale or missing -- wipe it
-  ${If} ${FileExists} "${CACHE_DIR}\*.*"
-    RMDir /r "${CACHE_DIR}"
-  ${EndIf}
-FunctionEnd
+Section
+  SetShellVarContext current
+  ; Shell-resolved private profile storage; never use the shared TEMP root.
+  StrCpy $0 "$LOCALAPPDATA\HelixCorePortable"
+  StrCmp $LOCALAPPDATA "" extraction_failed
+  ClearErrors
+  CreateDirectory "$0"
+  IfErrors extraction_failed
+  GetTempFileName $1 "$0"
+  IfErrors extraction_failed
+  StrCmp $1 "" extraction_failed
+  Delete "$1"
+  StrLen $2 "$1"
+  IntCmp $2 ${MAX_EXTRACT_ROOT} create_payload create_payload extraction_failed
 
-; ============================================================
-;  Main section -- splash + extract + marker
-; ============================================================
+create_payload:
+  ; Win32 must create a new directory. Never extract into, or clean up, an
+  ; existing directory if another process raced the temp-name reservation.
+  System::Call 'Kernel32::CreateDirectoryW(w "$1", p 0)i.r0'
+  StrCmp $0 0 extraction_failed
+  StrCpy $ExtractRoot "$1"
+  ClearErrors
+  SetOutPath "$ExtractRoot"
+  IfErrors extraction_failed
+  File /r "${APP_PAYLOAD}\*.*"
+  IfErrors extraction_failed
+  IfFileExists "$ExtractRoot\Helix Core.exe" 0 extraction_failed
+  IfFileExists "$ExtractRoot\resources\backend\backend.exe" 0 extraction_failed
 
-Section "Extract"
-  ; --- Launch dark splash screen (non-blocking, truly hidden) ---
-  InitPluginsDir
-  File /oname=$PLUGINSDIR\splash.ps1 "splash.ps1"
-  File /oname=$PLUGINSDIR\icon.png   "frontend\resources\icon.png"
-  Delete "${SPLASH_DONE}"
+  System::Call 'Kernel32::SetEnvironmentVariable(t "PORTABLE_EXECUTABLE_DIR", t "$EXEDIR")i.r0'
+  StrCmp $0 0 extraction_failed
+  System::Call 'Kernel32::SetEnvironmentVariable(t "PORTABLE_EXECUTABLE_FILE", t "$EXEPATH")i.r0'
+  StrCmp $0 0 extraction_failed
+  ${GetParameters} $0
+  ClearErrors
+  ExecWait '"$ExtractRoot\Helix Core.exe" $0' $ExitStatus
+  IfErrors extraction_failed
+  Goto cleanup
 
-  ; Launch splash via PowerShell directly (no VBScript dependency)
-  ; ExecShell with SW_HIDE = async + no console window flash
-  ExecShell "" "powershell.exe" '-ExecutionPolicy Bypass -WindowStyle Hidden -NoProfile -File "$PLUGINSDIR\splash.ps1" -IconPath "$PLUGINSDIR\icon.png" -DoneFile "${SPLASH_DONE}"' SW_HIDE
+extraction_failed:
+  StrCpy $ExitStatus 1
+  MessageBox MB_OK|MB_ICONSTOP "Helix Core could not prepare or start its portable files. Check free space and write access in Local AppData. If the profile path is unusually long, use a shorter Windows profile path. Your workspace was not changed." /SD IDOK
 
-  ; --- Extract all application files ---
-  SetOutPath "${CACHE_DIR}"
-  File /r "frontend\release\win-unpacked\*.*"
-
-  ; --- Write version marker ---
-  FileOpen $0 "${CACHE_DIR}\${MARKER}" w
-  FileWrite $0 "${APP_VERSION}"
-  FileClose $0
-
-  ; --- Signal splash to close ---
-  FileOpen $0 "${SPLASH_DONE}" w
-  FileClose $0
-  Sleep 600
-  Delete "${SPLASH_DONE}"
+cleanup:
+  SetOutPath "$EXEDIR"
+  StrCmp $ExtractRoot "" done
+  RMDir /r "$ExtractRoot"
+done:
+  SetErrorLevel $ExitStatus
 SectionEnd
-
-; ============================================================
-;  Post-install -- launch the app
-; ============================================================
-
-Function .onInstSuccess
-  System::Call 'Kernel32::SetEnvironmentVariable(t "PORTABLE_EXECUTABLE_DIR", t "$EXEDIR")i'
-  Exec '"${CACHE_DIR}\${APP_EXE}"'
-FunctionEnd

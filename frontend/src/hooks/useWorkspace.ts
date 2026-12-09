@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 /** Canonical subfolder names for the pipeline workspace */
 export const WORKSPACE_FOLDERS = {
   fetchedPdb:       'fetched_pdb',
+  structures:       'structures',
   ligands3d:        'ligands_3d',
   minimized:        'minimized',
   convertedPdbqt:   'converted_pdbqt',

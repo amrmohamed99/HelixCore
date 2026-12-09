@@ -1,7 +1,7 @@
 {
   "name": "helix-core",
   "private": true,
-  "version": "3.0.0",
+  "version": "1.0.0",
   "desktopName": "com.helixcore.drugdiscovery",
   "description": "Helix Core — an open-source desktop platform for computational drug discovery",
   "main": "dist-electron/main.js",
@@ -10,8 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "package": "vite build && electron-builder --publish never --config electron-builder.yml",
-    "package:win": "vite build && electron-builder --win --publish never --config electron-builder.yml",
-    "package:linux": "vite build && electron-builder --linux --publish never --config electron-builder.yml",
+    "package:win": "powershell.exe -NoProfile -File ../build_portable.ps1 -SkipBackend",
+    "package:linux": "python3 ../scripts/check_linux_package_inputs.py && vite build && electron-builder --linux --publish never --config electron-builder.yml",
     "test:e2e": "npx playwright test --config playwright.config.ts"
   },
   "dependencies": {

@@ -1,10 +1,11 @@
 # ================================================================
-#  Helix Core v3.0.0 — Quick Launch
+#  Helix Core — Quick Launch
 #  Starts FastAPI backend + Electron frontend in dev mode.
 #  Usage:  .\run.ps1
 # ================================================================
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Definition
+$AppVersion = (Get-Content -LiteralPath (Join-Path $Root 'frontend/package.json') -Raw | ConvertFrom-Json).version
 
 # ---- Colours / helpers ---------------------------------------------------
 function Write-Step([string]$msg) { Write-Host "  > $msg" -ForegroundColor Green }
@@ -12,7 +13,7 @@ function Write-Err([string]$msg)  { Write-Host "  X $msg" -ForegroundColor Red }
 
 Write-Host ""
 Write-Host "  =======================================" -ForegroundColor Cyan
-Write-Host "          HELIX CORE  v3.0.0           " -ForegroundColor Cyan
+Write-Host "          HELIX CORE  v$AppVersion           " -ForegroundColor Cyan
 Write-Host "    Drug Discovery Desktop Suite         " -ForegroundColor DarkCyan
 Write-Host "  =======================================" -ForegroundColor Cyan
 Write-Host ""

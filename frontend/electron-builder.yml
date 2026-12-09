@@ -26,11 +26,13 @@ extraResources:
     to: licenses/HelixCore-MIT.txt
   - from: ../THIRD_PARTY_LICENSES.md
     to: licenses/THIRD_PARTY_LICENSES.md
+  - from: resources/icon.png
+    to: icon.png
 
 win:
   icon: resources/icon.ico
   target:
-    - target: portable
+    - target: dir
       arch: x64
   # v26 separates Windows code signing from executable resource editing.
   # Keep icons/version metadata while producing an intentionally unsigned build.
@@ -107,6 +109,26 @@ linux:
     - target: deb
       arch: x64
 
+mac:
+  icon: resources/icon.png
+  category: public.app-category.education
+  target: dmg
+  hardenedRuntime: true
+  forceCodeSigning: true
+  # The native release script notarizes and staples the signed outer DMG.
+  notarize: false
+  extraResources:
+    - from: "../macos-tools/${arch}"
+      to: tools
+      filter:
+        - vina
+        - LICENSE.AutoDock-Vina.txt
+
+dmg:
+  artifactName: "HelixCore-${version}-macos-${arch}.${ext}"
+  sign: true
+  writeUpdateInfo: false
+
 deb:
   depends:
     - libgtk-3-0
@@ -126,12 +148,3 @@ deb:
     # which makes the sidebar unreadable. Minimal server images routinely ship
     # without one.
     - fonts-noto-color-emoji
-
-portable:
-  artifactName: "HelixCore-${version}-portable.exe"
-
-nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
-  installerHeaderIcon: resources/icon.ico
-  shortcutName: Helix Core

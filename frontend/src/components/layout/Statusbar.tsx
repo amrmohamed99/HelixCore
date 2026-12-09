@@ -3,6 +3,7 @@
    ================================================================ */
 
 import { useApp } from '@/context/AppContext'
+import { version } from '../../../package.json'
 import styles from './Statusbar.module.css'
 
 export default function Statusbar() {
@@ -40,7 +41,7 @@ export default function Statusbar() {
           </>
         )}
         <span className={styles.separator}>|</span>
-        <span className={styles.item}>Helix Core v3.0.0</span>
+        <span className={styles.item}>Helix Core v{version}</span>
       </div>
     </footer>
   )

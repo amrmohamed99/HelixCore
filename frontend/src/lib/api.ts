@@ -8,6 +8,8 @@ import type {
   JobSnapshot,
   FetchPDBRequest,
   FetchPDBResponse,
+  StructureLoadRequest,
+  StructureLoadResponse,
   UniprotInfo,
   DrugInfo,
   PocketAnalysisRequest,
@@ -113,6 +115,9 @@ async function post<T>(path: string, body?: unknown, signal?: AbortSignal): Prom
 /* ---- System ---- */
 export const getSystemStats = () => get<SystemStats>('/api/system/stats')
 
+export const fillViewerCopyHydrogens = (pdb: string, atomSerial: number, signal?: AbortSignal) =>
+  post<{pdb:string;added:number;atom_serial:number}>('/api/structures/copy/hydrogens',{pdb,atom_serial:atomSerial},signal)
+
 /* ---- Global Jobs ---- */
 export const getCurrentJob = () =>
   get<JobSnapshot | null>('/api/jobs/current')
@@ -135,6 +140,13 @@ export const getUniprotInfo = (pdbId: string) =>
 
 export const findDrugControls = (pdbId: string) =>
   get<DrugInfo | null>(`/api/fetch/controls/${pdbId}`)
+
+/* ---- 3D Structure Viewer ---- */
+export const loadStructure = (data: StructureLoadRequest, signal?: AbortSignal) =>
+  post<StructureLoadResponse>('/api/structures/load', data, signal)
+
+export const inspectStructure = (path: string, signal?: AbortSignal) =>
+  post<StructureLoadResponse>('/api/structures/inspect', { path }, signal)
 
 /* ---- Pocket ---- */
 export const analyzePocket = (data: PocketAnalysisRequest) =>
@@ -327,3 +339,7 @@ export const multiTargetDock = (data: MultiTargetRequest) =>
 /* ---- Scaffold Hopping ---- */
 export const scaffoldHop = (data: ScaffoldHopRequest) =>
   post<ScaffoldHopResponse>('/api/scaffold/hop', data)
+export const previewViewerResidue = (pdb: string, atomSerial: number, target: string, signal?: AbortSignal) =>
+  post<{pdb: string; source: string; target: string; identity: string; removed_atoms: number;
+    added_atoms: number; minimum_clearance: number | null}>(
+    '/api/structures/copy/residue', { pdb, atom_serial: atomSerial, target }, signal)

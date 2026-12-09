@@ -5,7 +5,7 @@
 const BASE_URL = 'http://127.0.0.1:8299'
 
 /** Trigger a file download via an invisible <a> link. */
-function triggerDownload(blob: Blob, filename: string): void {
+export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

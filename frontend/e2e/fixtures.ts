@@ -8,14 +8,23 @@ import { test as base, type Page } from '@playwright/test'
 import { _electron as electron, type ElectronApplication } from 'playwright'
 import path from 'path'
 import fs from 'fs'
+import net from 'net'
 
 /** Absolute path to the built Electron main entry */
 const MAIN_JS = path.resolve(__dirname, '..', 'dist-electron', 'main.js')
 const TEST_RESULTS_DIR = path.resolve(__dirname, '..', 'test-results')
-const E2E_USER_DATA_DIR = path.join(TEST_RESULTS_DIR, 'electron-user-data')
-const PACKAGED_EXECUTABLE = process.env.HELIX_E2E_EXECUTABLE
-  ? path.resolve(process.env.HELIX_E2E_EXECUTABLE)
-  : null
+const requestedExecutable = process.env.HELIX_E2E_EXECUTABLE
+const backendPort = 8299
+
+async function assertUnusedBackendPort() {
+  await new Promise<void>((resolve, reject) => {
+    const probe = net.createServer()
+    probe.once('error', error => reject(new Error(`Desktop test requires an unused local backend port (${backendPort}): ${error.message}`)))
+    probe.listen({ host: '127.0.0.1', port: backendPort, exclusive: true }, () => {
+      probe.close(error => error ? reject(error) : resolve())
+    })
+  })
+}
 
 /**
  * Find the main BrowserWindow (not the splash).
@@ -60,22 +69,18 @@ export const test = base.extend<
   /* Worker-scoped: app launches once for all tests */
   electronApp: [
     async ({}, use) => {
-      /* Keep Chromium cache/localStorage out of the user's real Electron
-         profile. This is also required in restricted runners where APPDATA is
-         readable but not writable. Resolve and validate the deletion target
-         before cleaning it so teardown can never escape test-results/. */
-      const resolvedUserData = path.resolve(E2E_USER_DATA_DIR)
-      if (!resolvedUserData.startsWith(`${TEST_RESULTS_DIR}${path.sep}`)) {
-        throw new Error(`Unsafe E2E user-data path: ${resolvedUserData}`)
+      const executablePath = requestedExecutable ? path.resolve(requestedExecutable) : undefined
+      if (executablePath && !fs.statSync(executablePath, { throwIfNoEntry: false })?.isFile()) {
+        throw new Error(`HELIX_E2E_EXECUTABLE is not a file: ${executablePath}`)
       }
-      fs.rmSync(resolvedUserData, { recursive: true, force: true })
-      fs.mkdirSync(resolvedUserData, { recursive: true })
+      await assertUnusedBackendPort()
+      // Fresh profiles isolate both Chromium and Helix workspace settings.
+      fs.mkdirSync(TEST_RESULTS_DIR, { recursive: true })
+      const resolvedUserData = fs.mkdtempSync(path.join(TEST_RESULTS_DIR, 'electron-user-data-'))
 
-      if (PACKAGED_EXECUTABLE && !fs.existsSync(PACKAGED_EXECUTABLE)) {
-        throw new Error(`HELIX_E2E_EXECUTABLE does not exist: ${PACKAGED_EXECUTABLE}`)
-      }
-
-      const commonArgs = [
+      const app = await electron.launch({
+        executablePath,
+        args: [
           `--user-data-dir=${resolvedUserData}`,
           '--disable-gpu',
           /* Restricted Windows runners can deny Chromium child sandboxes
@@ -83,60 +88,40 @@ export const test = base.extend<
              file:// renderer. This affects only the automated test process;
              production BrowserWindows retain sandbox: true. */
           '--no-sandbox',
-      ]
-
-      const app = await electron.launch({
-        ...(PACKAGED_EXECUTABLE
-          ? { executablePath: PACKAGED_EXECUTABLE, args: commonArgs }
-          : { args: [...commonArgs, MAIN_JS] }),
+          ...(executablePath ? [] : [MAIN_JS]),
+        ],
         env: {
           ...process.env,
           NODE_ENV: 'production',
           HELIX_E2E_TESTING: '1',
+          HELIX_E2E_OWN_BACKEND: '1',
         },
-        // A first launch after npm ci can spend tens of seconds initializing
-        // Chromium/Electron caches on Windows CI. Keep this above the normal
-        // Playwright test timeout so a healthy cold start is not misreported.
         timeout: 60_000,
       })
-      await use(app)
-      // Bounded graceful teardown. A forced taskkill of the Electron parent can
-      // surface Windows' 0x80000003 breakpoint dialog even when the test itself
-      // is healthy. The app's before-quit handler terminates the backend child.
-      const electronProcess = app.process()
-      const processExited = new Promise<void>((resolve) => {
-        if (electronProcess.exitCode !== null || electronProcess.signalCode !== null) {
-          resolve()
-        } else {
-          electronProcess.once('exit', () => resolve())
-        }
-      })
-      let closedGracefully = false
-      const closeAttempt = app.close()
-        .then(() => { closedGracefully = true })
-        .catch(() => { /* The process-level fallback handles this below. */ })
-
-      await Promise.race([
-        closeAttempt,
-        new Promise<void>((resolve) => setTimeout(resolve, 8_000)),
-      ])
-
-      // If Electron did not exit within the grace window, terminate only the
-      // Playwright child process; do not invoke taskkill /T on the GUI parent.
-      // Then wait briefly for the transport to observe the exit so an unresolved
-      // close operation cannot hold the Playwright worker open for 60 seconds.
       try {
-        if (!closedGracefully && electronProcess.exitCode === null) {
-          electronProcess.kill()
+        const packaged = await app.evaluate(({ app: mainApp }) => mainApp.isPackaged)
+        if (packaged !== Boolean(executablePath)) throw new Error('Electron launch did not match the requested development/package mode.')
+        await use(app)
+      } finally {
+        const child = app.process()
+        const isExited = () => child.exitCode !== null || child.signalCode !== null
+        const exited = new Promise<void>(resolve => {
+          if (isExited()) resolve()
+          else child.once('exit', () => resolve())
+        })
+        const waitForExit = async (ms: number) => {
+          let timer: ReturnType<typeof setTimeout> | undefined
+          try { await Promise.race([exited, new Promise<void>(resolve => { timer = setTimeout(resolve, ms) })]) }
+          finally { clearTimeout(timer) }
         }
-      } catch {
-        // Already gone.
+        // Request an Electron quit before tearing down its Playwright transport.
+        void app.evaluate(({ app: mainApp }) => { setImmediate(() => mainApp.quit()) })
+          .catch(() => { /* Check the owned process below. */ })
+        await waitForExit(8_000)
+        if (!isExited()) { child.kill(); await waitForExit(5_000) }
+        if (!isExited()) throw new Error('The test-owned Electron process did not exit.')
+        await assertUnusedBackendPort()
       }
-      await Promise.race([
-        closeAttempt,
-        processExited,
-        new Promise<void>((resolve) => setTimeout(resolve, 5_000)),
-      ])
     },
     { scope: 'worker' },
   ],

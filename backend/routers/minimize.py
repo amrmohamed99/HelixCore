@@ -12,6 +12,20 @@ from backend.utils.file_order import sorted_matching_files
 
 router = APIRouter()
 
+_SUPPORTED_INPUT_SUFFIXES = (".sdf", ".pdb")
+
+
+def _contains_polymer_atom_records(path: str) -> bool:
+    """Return True when a PDB contains macromolecular ATOM records.
+
+    RDKit-written small-molecule PDB files use HETATM records. Protein and
+    nucleic-acid coordinate files use ATOM records and must never pass through
+    this ligand minimizer because writing them back with RDKit can discard
+    macromolecular annotations and connectivity.
+    """
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        return any(line.startswith("ATOM  ") for line in handle)
+
 try:
     from rdkit import Chem
     from rdkit.Chem import AllChem
@@ -22,7 +36,7 @@ except ImportError:
 
 @router.post("/", response_model=MinimizeResponse)
 async def minimize(req: MinimizeRequest):
-    """Optimize 3D geometry of .sdf/.pdb files using the specified force field."""
+    """Optimize ligand-only .sdf/.pdb geometry using RDKit force fields."""
     if not RDKIT_AVAILABLE:
         raise HTTPException(status_code=500, detail="RDKit not installed")
     if not os.path.isdir(req.directory):
@@ -35,7 +49,7 @@ async def minimize(req: MinimizeRequest):
     processed = 0
     failed = 0
     failures: list[ProcessingFailure] = []
-    files = sorted_matching_files(req.directory, (".sdf", ".pdb"))
+    files = sorted_matching_files(req.directory, _SUPPORTED_INPUT_SUFFIXES)
     job = await job_manager.begin("Energy Minimization", total=len(files), message="Preparing minimization")
 
     try:
@@ -50,7 +64,24 @@ async def minimize(req: MinimizeRequest):
             )
             fpath = os.path.join(req.directory, fname)
             try:
-                if fname.endswith(".sdf"):
+                suffix = os.path.splitext(fname)[1].lower()
+                if suffix == ".pdb" and _contains_polymer_atom_records(fpath):
+                    failed += 1
+                    failures.append(
+                        ProcessingFailure(
+                            item=fname,
+                            reason="macromolecule_input_rejected",
+                            detail=(
+                                "Protein or nucleic-acid ATOM records were detected. "
+                                "The RDKit minimization workflow accepts ligands only; "
+                                "the source file was left unchanged."
+                            ),
+                        )
+                    )
+                    last_done = f"{fname} rejected"
+                    continue
+
+                if suffix == ".sdf":
                     mol = Chem.SDMolSupplier(fpath)[0]
                 else:
                     mol = Chem.MolFromPDBFile(fpath)

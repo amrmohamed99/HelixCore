@@ -3,6 +3,7 @@
    ================================================================ */
 
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as api from '@/lib/api'
 import type { DockingResponse, GridBox, DockingResult } from '@/types/api'
 import { useKernel } from '@/hooks/useKernel'
@@ -16,12 +17,22 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { useAbortController } from '@/hooks/useAbortController'
 import { PageShell, FilePicker, Alert, PathDisplay, ScoreChart, ConfigProfiles, Tooltip, Pagination, EmptyState, TableSkeleton } from '@/components/shared'
 import ElapsedTimer from '@/components/shared/ElapsedTimer'
+import ProjectRunDocking from './ProjectRunDocking'
 import s from '@/styles/shared.module.css'
 
 type DockSortKey = 'ligand' | 'score' | 'status'
 const PAGE_SIZE = 20
+const gridFields = ['center_x', 'center_y', 'center_z', 'size_x', 'size_y', 'size_z'] as const
+
+function hasGridFields<T extends string | number>(
+  value: Record<string, string | number>,
+  valid: (field: string | number | undefined) => field is T,
+): value is Record<(typeof gridFields)[number], T> {
+  return gridFields.every(field => valid(value[field]))
+}
 
 export default function Docking() {
+  const navigate = useNavigate()
   const { addLog } = useKernel()
   const { addToast } = useToast()
   const { markRunning, markDone, markError } = usePipelineStep('docking')
@@ -97,8 +108,9 @@ export default function Docking() {
     addToast('Manual grid applied', 'success')
   }
 
+  const canRun = !loading && !!ligandsDir && !!receptor && !!(configPath || grid)
   const handleDock = async () => {
-    if (!ligandsDir || !receptor) return
+    if (!canRun) return
     markRunning()
     setLoading(true)
     setError('')
@@ -139,7 +151,7 @@ export default function Docking() {
     }
   }
 
-  useKeyboardShortcuts([{ key: 'Enter', ctrl: true, action: handleDock, enabled: !loading && !!ligandsDir && !!receptor }])
+  useKeyboardShortcuts([{ key: 'Enter', ctrl: true, action: handleDock, enabled: canRun }])
 
   return (
     <PageShell
@@ -154,18 +166,20 @@ export default function Docking() {
         <div className={s.cardHeader}>
           <span className={s.cardTitle}>Docking Configuration</span>
           <ConfigProfiles
-            getCurrent={() => ({ ligandsDir, receptor, configPath, exhaustiveness, seed, gridDraft, grid })}
+            getCurrent={() => ({ ligandsDir, receptor, configPath, exhaustiveness, seed, gridDraft, grid: grid ? { ...grid } : null })}
             applyCurrent={(d) => {
               if (d.ligandsDir != null) setLigandsDir(String(d.ligandsDir))
               if (d.receptor != null) setReceptor(String(d.receptor))
               if (d.configPath != null) setConfigPath(String(d.configPath))
               if (d.exhaustiveness != null) setExhaustiveness(Number(d.exhaustiveness))
               if (d.seed != null) setSeed(Number(d.seed))
-              if (d.gridDraft && typeof d.gridDraft === 'object') {
-                setGridDraft(d.gridDraft as typeof gridDraft)
+              if (d.gridDraft && typeof d.gridDraft === 'object' &&
+                hasGridFields(d.gridDraft, value => typeof value === 'string')) {
+                setGridDraft(d.gridDraft)
               }
-              if (d.grid && typeof d.grid === 'object') {
-                setGrid(d.grid as GridBox)
+              if (d.grid && typeof d.grid === 'object' &&
+                hasGridFields(d.grid, (value): value is number => typeof value === 'number' && Number.isFinite(value))) {
+                setGrid(d.grid)
               }
             }}
           />
@@ -265,7 +279,7 @@ export default function Docking() {
           </div>
         </div>
         <div className={s.actions} style={{ marginTop: 16 }}>
-          <button className={s.btnPrimary} onClick={handleDock} disabled={loading || !ligandsDir || !receptor || (!configPath && !grid)}>
+          <button className={s.btnPrimary} onClick={handleDock} disabled={!canRun}>
             {loading ? <><span className={s.spinnerSmall} /> Docking…</> : '🧲 Run Docking'}
           </button>
           {loading && <button className={s.btnDanger} onClick={() => { abort(); setLoading(false); timer.stop() }}>✕ Cancel</button>}
@@ -295,6 +309,7 @@ export default function Docking() {
                   <th className={s.sortableHeader} onClick={() => reqDockSort('ligand')} aria-sort={dockSortKey === 'ligand' ? (dockSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>Ligand<span className={s.sortIndicator}>{dockSortInd('ligand')}</span></th>
                   <th className={s.sortableHeader} onClick={() => reqDockSort('score')} aria-sort={dockSortKey === 'score' ? (dockSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>Score (kcal/mol)<span className={s.sortIndicator}>{dockSortInd('score')}</span></th>
                   <th className={s.sortableHeader} onClick={() => reqDockSort('status')} aria-sort={dockSortKey === 'status' ? (dockSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>Status<span className={s.sortIndicator}>{dockSortInd('status')}</span></th>
+                  <th>3D</th>
                 </tr>
               </thead>
               <tbody>
@@ -310,6 +325,15 @@ export default function Docking() {
                         <span className={s.errorDetail} title={r.error_detail}>
                           {r.error_detail}
                         </span>
+                      )}
+                    </td>
+                    <td>
+                      {r.output_path && (
+                        <button
+                          className={s.btnSecondary}
+                          onClick={() => navigate(`/viewer?path=${encodeURIComponent(receptor)}&overlay=${encodeURIComponent(r.output_path!)}`)}
+                          title="Open receptor and docked pose in the 3D Viewer"
+                        >View</button>
                       )}
                     </td>
                   </tr>
@@ -333,6 +357,7 @@ export default function Docking() {
           )}
         </div>
       )}
+      <ProjectRunDocking />
     </PageShell>
   )
 }

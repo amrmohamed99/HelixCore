@@ -1,5 +1,5 @@
 """
-Helix Core v3.0.0 — Backend Configuration
+Helix Core — Backend Configuration
 Paths, ports, and tool locations.
 """
 
@@ -189,4 +189,4 @@ def engine_check_enabled() -> bool:
 
 
 # --- App Version ---
-APP_VERSION = "3.0.0"
+APP_VERSION = "1.0.0"

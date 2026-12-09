@@ -1,0 +1,30 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.actions { flex-wrap: wrap; margin-top: 0; align-items: center; }
+.actions a { text-decoration: none; }
+.description, .status, .role { color: var(--text-secondary); font-size: .88rem; }
+.description { margin: 0 0 14px; }
+.status { margin: 10px 0; }
+.details {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.details h3 { color: var(--text-primary); margin: 0; font-size: 1rem; }
+.name { overflow-wrap: anywhere; }
+.assets { margin: 0 0 8px; padding: 0; list-style: none; }
+.assets li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.libraryFilters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr); gap: 12px; }
+.library { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.libraryTable { min-width: 0; overflow-x: auto; }
+@media (max-width: 780px) {
+  .libraryFilters { grid-template-columns: minmax(0, 1fr); }
+}

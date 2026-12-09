@@ -5,8 +5,12 @@ import http from 'http'
 import net from 'net'
 import fs from 'fs'
 import { pathToFileURL } from 'url'
+import { dockingToolSettingsFile, resetVinaFile, saveVinaFile } from './dockingToolSettings'
+import { saveProjectArchive } from './projectArchive'
+import { createDockingDraftStore } from './dockingDraftStore'
 
 const isDev = !app.isPackaged
+const isDesktopTest = process.env.HELIX_E2E_TESTING === '1' && process.argv.some(arg => arg.startsWith('--user-data-dir='))
 const BACKEND_HOST = '127.0.0.1'
 const BACKEND_PORT = 8299
 const BACKEND_URL = `http://${BACKEND_HOST}:${BACKEND_PORT}`
@@ -110,6 +114,9 @@ async function spawnBackend(): Promise<void> {
   /* If the port is already occupied (e.g. manual uvicorn run), skip
      spawning and just connect to the existing process. */
   if (await isPortInUse(BACKEND_PORT)) {
+    if (isDesktopTest && process.env.HELIX_E2E_OWN_BACKEND === '1') {
+      throw new Error(`Desktop test requires an unused backend port (${BACKEND_PORT}).`)
+    }
     if (await isBackendHealthy()) {
       console.log('[Backend] Port already in use — attaching to healthy existing process')
       return
@@ -135,6 +142,7 @@ async function spawnBackend(): Promise<void> {
     HELIX_PORT: String(BACKEND_PORT),
     HELIX_TOOLS_DIR: path.join(projectRoot, 'tools'),
     HELIX_WORKSPACE_DIR: getWorkspacePath(),
+    HELIX_PROJECT_DOCKING_TOOLS: path.join(getAppDataDir(), dockingToolSettingsFile),
   }
 
   /* Only point BABEL_DATADIR at the bundled data directory when it exists.
@@ -344,9 +352,7 @@ function createSplash(): void {
   })
 
   splashWindow.loadFile(
-    isDev
-      ? path.join(__dirname, '..', 'electron', 'splash.html')
-      : path.join(__dirname, 'splash.html')
+    path.join(__dirname, 'splash.html')
   )
   splashWindow.once('ready-to-show', () => splashWindow?.show())
   splashWindow.on('closed', () => { splashWindow = null })
@@ -442,6 +448,11 @@ function createWindow(): void {
 /* ------------------------------------------------------------------ */
 
 function getAppDataDir(): string {
+  if (isDesktopTest) {
+    const dir = path.join(app.getPath('userData'), 'helix-test-data')
+    fs.mkdirSync(dir, { recursive: true })
+    return dir
+  }
   const home = require('os').homedir()
   let base: string
   if (process.platform === 'win32') {
@@ -487,7 +498,7 @@ function getWorkspaceRoot(): string {
   }
 
   // Portable exe: create HelixCoreWorkspace next to the exe
-  if (isPortable()) {
+  if (isPortable() && !isDesktopTest) {
     const portableDir = process.env.PORTABLE_EXECUTABLE_DIR!
     const ws = path.join(portableDir, 'HelixCoreWorkspace')
     if (!fs.existsSync(ws)) fs.mkdirSync(ws, { recursive: true })
@@ -517,6 +528,93 @@ function saveWorkspaceConfig(workspacePath: string): void {
 /* ------------------------------------------------------------------ */
 
 function registerIPC(): void {
+  const drafts = createDockingDraftStore(app.getPath('userData'))
+  let changingDockingTool = false
+  let exportingProject = false
+  function checkMainSender(event: Electron.IpcMainInvokeEvent) {
+    const frame = event.senderFrame
+    if (!mainWindow || event.sender !== mainWindow.webContents || !frame || frame !== event.sender.mainFrame) {
+      throw new Error('This action is available only in the main Helix Core window.')
+    }
+    const expected = isDev && process.env.VITE_DEV_SERVER_URL
+      ? new URL(process.env.VITE_DEV_SERVER_URL)
+      : pathToFileURL(path.join(__dirname, '..', 'dist', 'index.html'))
+    const actual = new URL(frame.url)
+    if (actual.protocol !== expected.protocol || actual.host !== expected.host || actual.pathname !== expected.pathname) {
+      throw new Error('Unrecognized Helix Core window.')
+    }
+    return mainWindow
+  }
+  ipcMain.handle('docking-draft:read', (event, id: unknown) => {
+    checkMainSender(event)
+    return drafts.read(id)
+  })
+  ipcMain.handle('docking-draft:write', (event, id: unknown, raw: unknown) => {
+    checkMainSender(event)
+    return drafts.write(id, raw)
+  })
+  function checkDockingToolSender(event: Electron.IpcMainInvokeEvent) {
+    const owner = checkMainSender(event)
+    if (process.env.HELIX_VINA !== undefined) throw new Error('HELIX_VINA overrides this setting. Remove that environment override first.')
+    if (changingDockingTool) throw new Error('Another executable change is still in progress.')
+    return owner
+  }
+  ipcMain.handle('portable-project:save-archive', async (event, projectId: unknown, filename: unknown) => {
+    const owner = checkMainSender(event)
+    if (typeof projectId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(projectId) ||
+        typeof filename !== 'string' || !/^[a-z0-9_-]{1,80}\.helixproject\.zip$/i.test(filename)) {
+      throw new Error('Select a valid Helix project.')
+    }
+    if (exportingProject) throw new Error('A project archive export is already running.')
+    exportingProject = true
+    const controller = new AbortController()
+    const abort = () => controller.abort()
+    owner.once('closed', abort)
+    try {
+      const { canceled, filePath } = await dialog.showSaveDialog(owner, {
+        title: 'Save Project Archive',
+        defaultPath: path.join(app.getPath('downloads'), filename),
+        filters: [{ name: 'Helix project archive', extensions: ['zip'] }],
+        properties: ['showOverwriteConfirmation'],
+      })
+      if (canceled || !filePath || controller.signal.aborted) return false
+      await saveProjectArchive(`${BACKEND_URL}/api/projects/portable/${projectId}/archive`, filePath,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(30 * 60 * 1000)]))
+      return true
+    } finally {
+      owner.removeListener('closed', abort)
+      exportingProject = false
+    }
+  })
+  ipcMain.handle('project-docking:choose-vina', async (event) => {
+    const owner = checkDockingToolSender(event)
+    changingDockingTool = true
+    try {
+      const { canceled, filePaths } = await dialog.showOpenDialog(owner, {
+        title: 'Choose an AutoDock Vina executable', properties: ['openFile'],
+        filters: process.platform === 'win32' ? [{ name: 'Windows executable', extensions: ['exe'] }] : undefined,
+      })
+      if (canceled || !filePaths[0]) return null
+      const confirmation = await dialog.showMessageBox(owner, {
+        type: 'warning', buttons: ['Cancel', 'Check and save'], defaultId: 0, cancelId: 0,
+        message: 'Run this file to check the AutoDock Vina version?',
+        detail: `${filePaths[0]}\n\nOnly continue if you trust where this executable came from.`,
+      })
+      if (confirmation.response !== 1) return null
+      return await saveVinaFile(path.join(getAppDataDir(), dockingToolSettingsFile), filePaths[0])
+    } finally {
+      changingDockingTool = false
+    }
+  })
+  ipcMain.handle('project-docking:reset-vina', async (event) => {
+    checkDockingToolSender(event)
+    changingDockingTool = true
+    try {
+      await resetVinaFile(path.join(getAppDataDir(), dockingToolSettingsFile))
+    } finally {
+      changingDockingTool = false
+    }
+  })
   ipcMain.on('window:minimize', () => mainWindow?.minimize())
   ipcMain.on('window:maximize', () => {
     if (mainWindow?.isMaximized()) {
@@ -560,7 +658,7 @@ function registerIPC(): void {
   /* Workspace validation — check existence, writability, auto-create subdirs */
   ipcMain.handle('workspace:validate', (_event, wsPath: string) => {
     const subfolders = [
-      'fetched_pdb', 'ligands_3d', 'minimized', 'converted_pdbqt',
+      'fetched_pdb', 'structures', 'ligands_3d', 'minimized', 'converted_pdbqt',
       'docking_results', 'oracle_predictions', 'results', 'pipeline_output', 'projects',
     ]
     try {

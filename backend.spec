@@ -57,6 +57,11 @@ from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
+# CPython 3.12.0 can freeze successfully and then fail at SciPy import.
+if sys.version_info[:3] == (3, 12, 0):
+    raise SystemExit("[helix-spec] CPython 3.12.0 cannot freeze a working SciPy backend. "
+                     "Use CPython 3.12.1 or newer.")
+
 IS_WINDOWS = sys.platform == "win32"
 IS_MACOS = sys.platform == "darwin"
 
@@ -313,6 +318,10 @@ a = Analysis(
 
         # Testing / docs
         'pytest', 'sphinx', 'docutils', 'coverage', 'tox',
+
+        # These optional tools execute in an explicitly configured external Python.
+        # The Helix worker source is included separately as backend data.
+        'pdbfixer', 'openmm', 'pdb2pqr', 'propka',
 
         # gRPC / protobuf (pulled by TF)
         'grpc', 'grpcio', 'google', 'proto',

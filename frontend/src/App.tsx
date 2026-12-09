@@ -29,6 +29,7 @@ import CompareCompounds from '@/pages/CompareCompounds'
 import Pharmacophore from '@/pages/Pharmacophore'
 import Fragments from '@/pages/Fragments'
 import ScaffoldHopping from '@/pages/ScaffoldHopping'
+import StructureExplorer from '@/pages/StructureExplorer'
 
 export default function App() {
   const [showOnboarding, setShowOnboarding] = useState(
@@ -50,6 +51,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/fetch" element={<PdbFetch />} />
+            <Route path="/viewer" element={<StructureExplorer />} />
             <Route path="/prepare" element={<PrepareReceptor />} />
             <Route path="/pocket" element={<PocketAnalysis />} />
             <Route path="/batch" element={<BatchGenerate />} />

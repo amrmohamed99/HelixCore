@@ -1,0 +1,81 @@
+name: macOS backend preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  native-backend:
+    name: Native macOS backend (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+            macho: x86_64
+          - runner: macos-15
+            arch: arm64
+            macho: arm64
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+      TARGET_MACHO: ${{ matrix.macho }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Check native architecture and stage Vina
+        run: |
+          {
+            printf 'commit=%s\n' "$GITHUB_SHA"
+            sw_vers
+            uname -m
+            xcodebuild -version
+          } > "$RUNNER_TEMP/macos-build-host.txt"
+          python scripts/test_macos_package_preflight.py -q
+          python scripts/check_macos_build_host.py --arch "$TARGET_ARCH"
+          python scripts/stage_macos_tools.py --arch "$TARGET_ARCH"
+          "macos-tools/$TARGET_ARCH/vina" --version
+
+      - name: Install pinned backend and build dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r backend/requirements.lock.txt pyinstaller==6.20.0
+          python -m pip check
+          python -c 'import numpy, scipy, prody, gemmi, sklearn, meeko, rdkit'
+          python -m pip list --format=freeze > "$RUNNER_TEMP/macos-pip-freeze.txt"
+
+      - name: Freeze and smoke-test backend only
+        run: |
+          python -m PyInstaller --noconfirm --distpath "$RUNNER_TEMP/helix-dist" \
+            --workpath "$RUNNER_TEMP/helix-build" backend.spec
+          backend="$RUNNER_TEMP/helix-dist/backend/backend"
+          test "$(xcrun lipo -archs "$backend")" = "$TARGET_MACHO"
+          python scripts/smoke_frozen_backend.py --backend "$backend" --tools "macos-tools/$TARGET_ARCH" \
+            --log "$RUNNER_TEMP/macos-backend-smoke.log" | tee "$RUNNER_TEMP/macos-backend-smoke.json"
+
+      # No package, signing key, notarization credentials, or public write.
+      - name: Keep preflight receipts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-backend-preflight-${{ matrix.arch }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/macos-build-host.txt
+            ${{ runner.temp }}/macos-pip-freeze.txt
+            ${{ runner.temp }}/macos-backend-smoke.log
+            ${{ runner.temp }}/macos-backend-smoke.json
+          if-no-files-found: ignore
+          retention-days: 7

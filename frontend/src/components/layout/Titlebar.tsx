@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react'
 import { useApp } from '@/context/AppContext'
 import styles from './Titlebar.module.css'
 import appIcon from '@/assets/app-icon.png'
+import { version } from '../../../package.json'
 
 export default function Titlebar() {
   const { state, toggleTheme } = useApp()
@@ -31,7 +32,7 @@ export default function Titlebar() {
         <div className={styles.logo} data-tour="titlebar-logo">
           <img src={appIcon} alt="Helix Core" className={styles.logoIcon} />
           <span className={styles.logoText}>HELIX CORE</span>
-          <span className={styles.version}>v3.0.0</span>
+          <span className={styles.version}>v{version}</span>
         </div>
       </div>
 

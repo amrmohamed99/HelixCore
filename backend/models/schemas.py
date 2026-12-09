@@ -3,7 +3,7 @@ Pydantic models for request/response schemas.
 """
 
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Literal, Optional
 
 
 # ──── PDB Fetcher ────
@@ -15,6 +15,37 @@ class FetchPDBRequest(BaseModel):
 class FetchPDBResponse(BaseModel):
     pdb_path: str
     message: str
+
+
+# ──── 3D Structure Viewer ────
+class StructureLoadRequest(BaseModel):
+    source: str = Field(..., description="pdb | pdb_ihm | swiss_model | alphafold | model_archive | pubchem | url")
+    identifier: str = Field(..., min_length=1, max_length=2048)
+    output_dir: str = Field(..., min_length=1, description="Directory used for the validated local cache")
+
+
+class StructureInspectRequest(BaseModel):
+    path: str = Field(..., min_length=1, description="Absolute local structure path")
+
+
+class StructureAsset(BaseModel):
+    source: str
+    identifier: str
+    display_name: str
+    path: str
+    format: str
+    classification: str
+    original_url: str | None = None
+    model_page_url: str | None = None
+    sha256: str
+    bytes: int = Field(ge=0)
+    retrieved_at: str
+    warnings: list[str] = Field(default_factory=list)
+    metadata: dict = Field(default_factory=dict)
+
+
+class StructureLoadResponse(BaseModel):
+    asset: StructureAsset
 
 
 # ──── UniProt ────
@@ -107,7 +138,7 @@ class BatchResponse(BaseModel):
 # ──── Minimization ────
 class MinimizeRequest(BaseModel):
     directory: str
-    force_field: str = "MMFF94"  # UFF | MMFF94 | MMFF94s
+    force_field: Literal["UFF", "MMFF94", "MMFF94s"] = "MMFF94"
 
 
 class MinimizeResponse(BaseModel):

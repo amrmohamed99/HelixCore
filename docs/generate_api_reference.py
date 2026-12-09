@@ -88,10 +88,10 @@ interactively:
 | ReDoc | <http://127.0.0.1:8299/redoc> |
 | Raw schema | <http://127.0.0.1:8299/openapi.json> |
 
-Everything is local. The backend binds `127.0.0.1` by default, there is no
-authentication layer, and no telemetry is sent anywhere. Endpoints that reach
-the network do so to named public services only: RCSB PDB, UniProt, ChEMBL, and
-PubChem.
+The backend binds `127.0.0.1` by default and is intended for local use.
+Project storage and analysis run locally. Explicit structure or ligand
+lookups can query public data sources including RCSB PDB,
+UniProt, AlphaFold DB, SWISS-MODEL, 3D-Beacons, ChEMBL, and PubChem.
 
 ## Conventions
 

@@ -3,6 +3,7 @@
    ================================================================ */
 
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as api from '@/lib/api'
 import type { FetchPDBResponse, UniprotInfo, DrugInfo } from '@/types/api'
 import { useKernel } from '@/hooks/useKernel'
@@ -15,6 +16,7 @@ import s from '@/styles/shared.module.css'
 import p from './PdbFetch.module.css'
 
 export default function PdbFetch() {
+  const navigate = useNavigate()
   const { addLog } = useKernel()
   const { addToast } = useToast()
   const { markRunning, markDone, markError } = usePipelineStep('fetch')
@@ -153,6 +155,13 @@ export default function PdbFetch() {
           <div className={s.cardHeader}><span className={s.cardTitle}>Result</span><span className={s.badgeGreen}>Success</span></div>
           <p className={p.resultMsg}>{result.message}</p>
           {result.pdb_path && <PathDisplay label="Fetched PDB" path={result.pdb_path} />}
+          {result.pdb_path && (
+            <div className={s.actions}>
+              <button className={s.btnPrimary} onClick={() => navigate(`/viewer?path=${encodeURIComponent(result.pdb_path!)}`)}>
+                🧊 Open in 3D Viewer
+              </button>
+            </div>
+          )}
         </div>
       )}
 

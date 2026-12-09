@@ -3,7 +3,7 @@
    ================================================================ */
 
 import { useState, useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import * as api from '@/lib/api'
 import type { InteractionResponse, Interaction } from '@/types/api'
 import { useKernel } from '@/hooks/useKernel'
@@ -14,6 +14,7 @@ import { useSessionField } from '@/hooks/useSessionField'
 import { PageShell, FilePicker, Alert, Tooltip, EmptyState, TableSkeleton, ForceGraph } from '@/components/shared'
 import type { ForceGraphData, GraphNode, GraphEdge } from '@/components/shared/ForceGraph'
 import StructureViewer from '@/components/shared/StructureViewer'
+import ProjectPoseContacts from './ProjectPoseContacts'
 import { downloadCSV } from '@/lib/export'
 import s from '@/styles/shared.module.css'
 
@@ -21,6 +22,7 @@ type ISortKey = 'type' | 'residue' | 'distance'
 
 export default function InteractionProfiler() {
   const location = useLocation()
+  const navigate = useNavigate()
   const { addLog } = useKernel()
   const { addToast } = useToast()
   const [receptorPath, setReceptorPath] = useSessionField('interaction.receptorPath', '')
@@ -79,6 +81,7 @@ export default function InteractionProfiler() {
   return (
     <PageShell emoji="🔗" title="Interaction Profiler" subtitle="Detect H-bonds, hydrophobic contacts, and salt bridges from docked poses" infoTooltip="Analyze protein-ligand interactions from docked poses. Detects hydrogen bonds, hydrophobic contacts, salt bridges, and other non-covalent interactions to understand binding mode." helpUrl="https://en.wikipedia.org/wiki/Protein%E2%80%93ligand_docking">
 
+      <ProjectPoseContacts />
       <div className={s.card}>
         <div className={s.cardHeader}><span className={s.cardTitle}>Input Files</span></div>
         <div className={s.formGrid}>
@@ -101,6 +104,11 @@ export default function InteractionProfiler() {
           <button className={s.btnPrimary} onClick={handleAnalyze} disabled={loading || !receptorPath || !ligandPath}>
             {loading ? <><span className={s.spinnerSmall} /> Analyzing…</> : '🔗 Analyze Interactions'}
           </button>
+          {receptorPath && ligandPath && (
+            <button className={s.btnSecondary} onClick={() => navigate(`/viewer?path=${encodeURIComponent(receptorPath)}&overlay=${encodeURIComponent(ligandPath)}`)}>
+              🧊 Open 3D workbench
+            </button>
+          )}
           <span className={s.kbdHint}><kbd className={s.kbd}>Ctrl</kbd>+<kbd className={s.kbd}>Enter</kbd></span>
         </div>
       </div>

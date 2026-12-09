@@ -12,7 +12,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT" />
-  <img src="https://img.shields.io/badge/version-3.0.0-informational?style=flat-square" alt="Version 3.0.0" />
+  <img src="https://img.shields.io/badge/version-1.0.0-informational?style=flat-square" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="Platforms: Windows and Linux" />
   <img src="https://img.shields.io/badge/python-3.12%2B-green?style=flat-square" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/node-20%2B-green?style=flat-square" alt="Node 20+" />
@@ -176,7 +176,7 @@ pyinstaller backend.spec
 
 ```bash
 cd frontend
-npm run package:win       # Windows portable executable
+npm run package:win       # Windows portable executable (requires a prebuilt backend)
 npm run package:linux     # Linux AppImage + deb (run on Linux)
 ```
 
@@ -184,8 +184,12 @@ npm run package:linux     # Linux AppImage + deb (run on Linux)
 
 ```powershell
 .\build_portable.ps1
-# → frontend/release/HelixCore-3.0.0-portable.exe
+# → frontend/release/HelixCore-<version>-portable.exe
 ```
+
+The portable EXE extracts its app files per launch under the current user's
+Local AppData; the default workspace is still adjacent to the EXE. Use a fresh
+`-OutputDirectory` for each build, rather than overwriting an earlier artifact.
 
 ### Linux AppImage and Debian package
 
@@ -202,8 +206,8 @@ npm ci
 npm run package:linux
 ```
 
-The outputs are `frontend/release/HelixCore-3.0.0-linux-x64.AppImage` and
-`frontend/release/HelixCore-3.0.0-linux-x64.deb`. The official Vina binary and
+The outputs are `frontend/release/HelixCore-1.0.0-linux-x64.AppImage` and
+`frontend/release/HelixCore-1.0.0-linux-x64.deb`. The official Vina binary and
 license are fetched and hash-verified from `linux_tools_manifest.json` before
 packaging. See [Installation](docs/installation.md#linux-appimage-and-deb) for
 Open Babel and font requirements.

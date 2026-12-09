@@ -152,7 +152,10 @@ export default function KernelDock() {
               <button className={styles.headerBtn} onClick={handleClearActivity} title="Clear activity">🗑️</button>
             </>
           )}
-          <button className={styles.headerBtn} onClick={toggle} title="Close dock">✕</button>
+          <button className={styles.headerBtn} title="Close dock" aria-label="Close dock" onClick={() => {
+            toggle()
+            document.querySelector<HTMLButtonElement>('[data-tour="kernel-toggle"]')?.focus()
+          }}>✕</button>
         </div>
       </div>
 

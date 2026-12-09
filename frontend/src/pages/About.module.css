@@ -255,6 +255,21 @@
   background: var(--accent-glow);
 }
 
+.supportGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 10px;
+}
+
+.supportGrid a {
+  text-decoration: none;
+}
+
+.supportGrid a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .quickEmoji {
   font-size: 1.3rem;
   flex-shrink: 0;

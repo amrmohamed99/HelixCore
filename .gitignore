@@ -68,6 +68,7 @@ tools/
 
 # Verified official Linux Vina release asset, staged only for packaging.
 linux-tools/
+macos-tools/
 
 # Marketing site — not part of the application, and landing/.env holds
 # VITE_WEB3FORMS_KEY while landing/.gitignore covers only .env.local.

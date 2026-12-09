@@ -1,4 +1,4 @@
-# Helix Core v3.0.0 development launcher.
+# Helix Core development launcher.
 # Electron owns the backend lifecycle; run.ps1 contains the single canonical
 # implementation so the two entry points cannot drift to different ports.
 

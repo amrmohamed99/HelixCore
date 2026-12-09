@@ -151,7 +151,7 @@ export default function ScaffoldHopping() {
                         <td><MolViewer smiles={r.smiles} width={80} height={60} /></td>
                         <td>{r.name || '—'}</td>
                         <td className={s.mono} style={{ fontSize: '0.72rem', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {r.smiles} <CopyButton text={r.smiles} size="sm" />
+                          {r.smiles} <CopyButton text={r.smiles} />
                         </td>
                         <td>
                           <span className={r.similarity > 0.7 ? s.badgeGreen : r.similarity > 0.4 ? s.badgeAmber : s.badgeRose}>

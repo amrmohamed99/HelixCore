@@ -17,6 +17,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('dialog:open-file', filters) as Promise<string | null>,
   selectDirectory: () =>
     ipcRenderer.invoke('dialog:open-directory') as Promise<string | null>,
+  chooseProjectVina: () => ipcRenderer.invoke('project-docking:choose-vina') as Promise<string | null>,
+  resetProjectVina: () => ipcRenderer.invoke('project-docking:reset-vina') as Promise<void>,
+  saveProjectArchive: (id: string, filename: string) =>
+    ipcRenderer.invoke('portable-project:save-archive', id, filename) as Promise<boolean>,
+  readDockingDraft: (id: string) =>
+    ipcRenderer.invoke('docking-draft:read', id) as Promise<string | null | undefined>,
+  writeDockingDraft: (id: string, raw: string | null) =>
+    ipcRenderer.invoke('docking-draft:write', id, raw) as Promise<void>,
 
   /* App info */
   getAppVersion: () => ipcRenderer.invoke('app:version') as Promise<string>,

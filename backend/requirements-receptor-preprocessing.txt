@@ -1,0 +1,7 @@
+# Optional external preprocessing environment. These packages are not bundled.
+# Point HELIX_PREPROCESS_PYTHON to the separate local Python executable.
+pdbfixer==1.12.0
+openmm==8.6.1
+pdb2pqr==3.6.2
+propka==3.5.1
+numpy==2.4.6

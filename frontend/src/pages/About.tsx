@@ -6,12 +6,20 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
 import styles from './About.module.css'
+import { version } from '../../package.json'
+
+const repository = 'https://github.com/amrmohamed99/HelixCore'
+const supportLinks = [
+  { label: 'User guide', detail: 'Follow the Helix Core tutorial', path: '/blob/main/docs/tutorial.md' },
+  { label: 'Report a problem', detail: 'Find or report issues on GitHub', path: '/issues' },
+  { label: 'Release downloads', detail: 'Find installers and release notes', path: '/releases' },
+]
 
 export default function About() {
   const { state } = useApp()
   const navigate = useNavigate()
   const stats = state.systemStats
-  const [appVersion, setAppVersion] = useState('3.0.0')
+  const [appVersion, setAppVersion] = useState(version)
   const [platform, setPlatform] = useState('')
 
   useEffect(() => {
@@ -140,6 +148,21 @@ export default function About() {
           </div>
         </div>
       </div>
+
+      <section className={styles.card} aria-labelledby="about-support">
+        <h2 id="about-support" className={styles.cardTitle}>Help &amp; support</h2>
+        <div className={styles.supportGrid}>
+          {supportLinks.map(link => (
+            <a key={link.path} className={styles.quickCard} href={repository + link.path}
+              target="_blank" rel="noopener noreferrer">
+              <span>
+                <span className={styles.quickLabel}>{link.label} <span aria-hidden="true">↗</span></span>
+                <span className={styles.quickDesc}>{link.detail}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
 
       {/* ---- Footer ---- */}
       <div className={styles.footer}>

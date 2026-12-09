@@ -196,7 +196,7 @@ export default function Fragments() {
                     <MolViewer smiles={frag} width={140} height={100} />
                     <div className={css.fragSmiles}>
                       <span className={s.mono} style={{ fontSize: '0.72rem' }}>{frag}</span>
-                      <CopyButton text={frag} size="sm" />
+                      <CopyButton text={frag} />
                     </div>
                     <div className={css.fragActions}>
                       <button className={s.linkBtn} onClick={(e) => { e.stopPropagation(); sendToGrow(frag) }} title="Use as core for growing">🌱 Grow</button>
@@ -258,7 +258,7 @@ export default function Fragments() {
                     <MolViewer smiles={prod} width={140} height={100} />
                     <div className={css.fragSmiles}>
                       <span className={s.mono} style={{ fontSize: '0.72rem' }}>{prod}</span>
-                      <CopyButton text={prod} size="sm" />
+                      <CopyButton text={prod} />
                     </div>
                   </div>
                 ))}
@@ -309,7 +309,7 @@ export default function Fragments() {
                     <MolViewer smiles={smi} width={140} height={100} />
                     <div className={css.fragSmiles}>
                       <span className={s.mono} style={{ fontSize: '0.72rem' }}>{smi}</span>
-                      <CopyButton text={smi} size="sm" />
+                      <CopyButton text={smi} />
                     </div>
                   </div>
                 ))}
@@ -364,7 +364,7 @@ export default function Fragments() {
                       <tr key={i}>
                         <td><MolViewer smiles={entry.smiles} width={80} height={60} /></td>
                         <td>{entry.name}</td>
-                        <td className={s.mono} style={{ fontSize: '0.75rem' }}>{entry.smiles} <CopyButton text={entry.smiles} size="sm" /></td>
+                        <td className={s.mono} style={{ fontSize: '0.75rem' }}>{entry.smiles} <CopyButton text={entry.smiles} /></td>
                         <td><span className={s.badgeAccent}>{entry.category}</span></td>
                         <td>{entry.mw.toFixed(1)}</td>
                         <td><span className={entry.rule_of_3 ? s.badgeGreen : s.badgeAmber}>{entry.rule_of_3 ? 'Pass' : 'Fail'}</span></td>

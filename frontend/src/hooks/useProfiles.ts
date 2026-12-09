@@ -6,7 +6,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { loadSession, saveSession } from '@/lib/session'
 
 export interface ProfileData {
-  [key: string]: string | number | boolean | null | undefined
+  [key: string]: string | number | boolean | null | undefined | Record<string, string | number>
 }
 
 export interface Profile {
@@ -18,7 +18,7 @@ export interface Profile {
 const PROFILES_KEY = 'helix:config-profiles'
 
 function loadProfiles(): Profile[] {
-  return loadSession<Profile[]>(PROFILES_KEY) ?? []
+  return loadSession<Profile[]>(PROFILES_KEY, []) ?? []
 }
 
 function persistProfiles(profiles: Profile[]) {

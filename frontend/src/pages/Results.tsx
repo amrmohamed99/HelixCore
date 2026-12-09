@@ -14,6 +14,7 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { PageShell, FilePicker, Alert, PathDisplay, ScoreChart, HistogramChart, Tooltip, Pagination, EmptyState, TableSkeleton, ReportDialog } from '@/components/shared'
 import { downloadCSV } from '@/lib/export'
 import s from '@/styles/shared.module.css'
+import ProjectPoseReview from './ProjectPoseReview'
 
 type CandSortKey = 'name' | 'score'
 type CSVSortKey = 'rank' | 'ligand' | 'score' | 'mw' | 'logp' | 'rule_of_5'
@@ -152,6 +153,7 @@ export default function Results() {
 
   return (
     <PageShell emoji="📋" title="Results Explorer" subtitle="Browse, rank, and export docking candidates with ADMET properties" infoTooltip="Browse, rank, and export your docking candidates. Generate CSV reports with ADMET properties and use consensus scoring to combine multiple ranking metrics for robust hit selection." helpUrl="https://autodock-vina.readthedocs.io/en/latest/docking_basic.html#output">
+      <ProjectPoseReview />
       <div className={s.card}>
         <div className={s.cardHeader}><span className={s.cardTitle}>Configuration</span></div>
         <div className={s.formGrid}>

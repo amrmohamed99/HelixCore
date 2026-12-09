@@ -20,6 +20,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -42,7 +44,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            file fonts-noto-color-emoji libfuse2 xvfb
+            file fonts-noto-color-emoji libfuse2 xauth xvfb
 
       - name: Install pinned backend and packaging dependencies
         shell: bash -el {0}
@@ -55,6 +57,7 @@ jobs:
       - name: Stage the verified official AutoDock Vina binary
         shell: bash
         run: |
+          python3 scripts/test_linux_package_inputs.py -q
           python3 scripts/fetch_linux_tools.py
           python3 scripts/fetch_linux_tools.py --check
           ./linux-tools/vina --version
@@ -62,7 +65,7 @@ jobs:
       - name: Build and smoke-test the frozen backend
         shell: bash -el {0}
         run: |
-          HELIX_PYTHON="$CONDA_PREFIX/bin/python" \
+          PATH="$PWD/linux-tools:$PATH" HELIX_PYTHON="$CONDA_PREFIX/bin/python" \
             bash scripts/build_backend_linux.sh
 
       - name: Build AppImage and Debian packages
@@ -97,8 +100,7 @@ jobs:
             > frontend/release/linux-SHA256SUMS.txt
           cat frontend/release/linux-SHA256SUMS.txt
 
-          smoke_root="$RUNNER_TEMP/helixcore-package-smoke"
-          rm -rf "$smoke_root"
+          smoke_root="$(mktemp -d "$RUNNER_TEMP/helixcore-package-smoke.XXXXXX")"
           mkdir -p "$smoke_root/appimage" "$smoke_root/deb"
           (
             cd "$smoke_root/appimage"
@@ -117,6 +119,9 @@ jobs:
           [ "${#deb_apps[@]}" -eq 1 ] || {
             printf 'Expected one app.asar in deb, found %s\n' "${#deb_apps[@]}"; exit 1; }
           deb_resources="$(dirname "${deb_apps[0]}")"
+          deb_executable="$(dirname "$deb_resources")/helixcore"
+          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+          test -x "$deb_executable"
           test -x "$deb_resources/backend/backend"
           test -x "$deb_resources/tools/vina"
           test -f "$deb_resources/tools/LICENSE.AutoDock-Vina.txt"
@@ -126,11 +131,19 @@ jobs:
           # the same executable payload.
           cmp "$app_root/resources/app.asar" "$deb_resources/app.asar"
           cmp "$app_root/resources/backend/backend" "$deb_resources/backend/backend"
+          for resources in "$app_root/resources" "$deb_resources"; do
+            cmp "$resources/tools/vina" linux-tools/vina
+            cmp "$resources/tools/LICENSE.AutoDock-Vina.txt" linux-tools/LICENSE.AutoDock-Vina.txt
+            cmp "$resources/licenses/HelixCore-MIT.txt" LICENSE
+            cmp "$resources/licenses/THIRD_PARTY_LICENSES.md" THIRD_PARTY_LICENSES.md
+            cmp "$resources/icon.png" frontend/resources/icon.png
+          done
 
           {
             echo "appimage=$appimage"
             echo "deb=$deb"
             echo "executable=$app_root/helixcore"
+            echo "deb_executable=${deb_executable#"$smoke_root/deb"}"
           } >> "$GITHUB_OUTPUT"
 
       # The normal Ubuntu E2E job launches dist-electron/main.js, which leaves
@@ -143,9 +156,28 @@ jobs:
         env:
           HELIX_E2E_EXECUTABLE: ${{ steps.packages.outputs.executable }}
           XDG_DATA_HOME: ${{ runner.temp }}/helixcore-xdg
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/appimage-smoke.xml
         run: |
           mkdir -p "$XDG_DATA_HOME"
-          xvfb-run --auto-servernum npm run test:e2e
+          xvfb-run --auto-servernum npm run test:e2e -- --output test-results/appimage-payload --reporter=list,junit
+
+      # The installed-package smoke checks dependency installation and runs the
+      # installed executable. This is separate from comparing extracted files.
+      - name: Install the Debian package and smoke-test the installed app
+        working-directory: frontend
+        shell: bash
+        env:
+          HELIX_DEB: ${{ steps.packages.outputs.deb }}
+          HELIX_DEB_INSTALLED_EXECUTABLE: ${{ steps.packages.outputs.deb_executable }}
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/deb-smoke.xml
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y "$HELIX_DEB"
+          dpkg-query --show --showformat='${Status}\n' "$(dpkg-deb -f "$HELIX_DEB" Package)" | grep -Fx 'install ok installed'
+          export HELIX_E2E_EXECUTABLE="$HELIX_DEB_INSTALLED_EXECUTABLE"
+          test -x "$HELIX_E2E_EXECUTABLE"
+          /usr/bin/obabel -V
+          xvfb-run --auto-servernum npm run test:e2e -- 01-app-launch.spec.ts 04-backend.spec.ts --output test-results/deb-installed --reporter=list,junit
 
       - name: Record resolved build environment
         shell: bash -el {0}
@@ -171,6 +203,8 @@ jobs:
             frontend/release/linux-conda-packages.txt
             frontend/release/linux-pip-packages.txt
             frontend/release/linux-build-environment.txt
+            frontend/test-results/appimage-smoke.xml
+            frontend/test-results/deb-smoke.xml
           if-no-files-found: error
           retention-days: 30
 

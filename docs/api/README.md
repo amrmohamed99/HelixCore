@@ -6,7 +6,7 @@
 
 # Helix Core HTTP API reference
 
-`Helix Core Backend` v`3.0.0`. Generated from the OpenAPI 3.1.0 document
+`Helix Core Backend` v`1.0.0`. Generated from the OpenAPI 3.1.0 document
 emitted by the application itself, not written by hand.
 
 The machine-readable schema is committed alongside this file at
@@ -21,10 +21,10 @@ interactively:
 | ReDoc | <http://127.0.0.1:8299/redoc> |
 | Raw schema | <http://127.0.0.1:8299/openapi.json> |
 
-Everything is local. The backend binds `127.0.0.1` by default, there is no
-authentication layer, and no telemetry is sent anywhere. Endpoints that reach
-the network do so to named public services only: RCSB PDB, UniProt, ChEMBL, and
-PubChem.
+The backend binds `127.0.0.1` by default and is intended for local use.
+Project storage and analysis run locally. Explicit structure or ligand
+lookups can query public data sources including RCSB PDB,
+UniProt, AlphaFold DB, SWISS-MODEL, 3D-Beacons, ChEMBL, and PubChem.
 
 ## Conventions
 
@@ -50,6 +50,7 @@ and the SSE routes stream `text/event-stream` rather than a JSON body.
 
 ## Contents
 
+- [3D Structure Viewer](#3d-structure-viewer) — 4 operations
 - [Activity Log](#activity-log) — 4 operations
 - [ADMET Profiler](#admet-profiler) — 2 operations
 - [Analog Generator](#analog-generator) — 1 operation
@@ -69,7 +70,7 @@ and the SSE routes stream `text/event-stream` rather than a JSON body.
 - [PDB Fetcher](#pdb-fetcher) — 3 operations
 - [Pharmacophore](#pharmacophore) — 4 operations
 - [Pocket Analyzer](#pocket-analyzer) — 3 operations
-- [Project Management](#project-management) — 4 operations
+- [Project Management](#project-management) — 46 operations
 - [Receptor Preparation](#receptor-preparation) — 2 operations
 - [Report Generation](#report-generation) — 2 operations
 - [Results Explorer](#results-explorer) — 7 operations
@@ -79,7 +80,70 @@ and the SSE routes stream `text/event-stream` rather than a JSON body.
 - [Virtual Screening](#virtual-screening) — 5 operations
 - [General](#general) — 1 operation
 
-70 HTTP operations in 28 groups, plus 3 streaming endpoints.
+116 HTTP operations in 29 groups, plus 3 streaming endpoints.
+
+---
+
+## 3D Structure Viewer
+
+### `POST /api/structures/copy/hydrogens`
+
+**Fill Copy Hydrogens**
+
+Return a transient PDB copy without writing to the workspace.
+
+<details><summary>Request body — <code>HydrogenCopyRequest</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `pdb` | `string` | yes | — |  |
+| `atom_serial` | `integer` | yes | — |  |
+
+</details>
+
+Responses: `200`, `422`
+
+### `POST /api/structures/inspect`
+
+**Inspect Structure**
+
+Validate and fingerprint a local structure before rendering it.
+
+<details><summary>Request body — <code>StructureInspectRequest</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `path` | `string` | yes | — | Absolute local structure path |
+
+</details>
+
+Responses: `200`, `422`
+
+### `POST /api/structures/load`
+
+**Load Remote Structure**
+
+Download a structure from a supported public source and record provenance.
+
+<details><summary>Request body — <code>StructureLoadRequest</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `source` | `string` | yes | — | pdb \| pdb_ihm \| swiss_model \| alphafold \| model_archive \| pubchem \| url |
+| `identifier` | `string` | yes | — |  |
+| `output_dir` | `string` | yes | — | Directory used for the validated local cache |
+
+</details>
+
+Responses: `200`, `422`
+
+### `GET /api/structures/sources`
+
+**List Structure Sources**
+
+Return the source keys implemented by the desktop structure viewer.
+
+Responses: `200`
 
 ---
 
@@ -616,7 +680,7 @@ Responses: `200`, `422`
 
 **Minimize**
 
-Optimize 3D geometry of .sdf/.pdb files using the specified force field.
+Optimize ligand-only .sdf/.pdb geometry using RDKit force fields.
 
 <details><summary>Request body — <code>MinimizeRequest</code></summary>
 
@@ -896,6 +960,599 @@ Load a single project by ID.
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|
 | `project_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable`
+
+**List Portable Projects**
+
+Responses: `200`
+
+### `POST /api/projects/portable`
+
+**Create Portable Project**
+
+<details><summary>Request body — <code>PortableProjectCreate</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `name` | `string` | yes | — |  |
+| `legacy_id` | `string`, optional | no | — |  |
+
+</details>
+
+Responses: `201`, `422`
+
+### `POST /api/projects/portable/import`
+
+**Import Portable Project**
+
+Responses: `201`
+
+### `GET /api/projects/portable/tools/docking-capabilities`
+
+**Docking Capabilities**
+
+Responses: `200`
+
+### `GET /api/projects/portable/{project_id}`
+
+**Read Portable Project**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/archive`
+
+**Export Portable Project**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/poses`
+
+**All Project Attempt Poses**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}`
+
+**Read Project Pose**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}/annotations`
+
+**Read Contact Annotations**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+Responses: `200`, `422`
+
+### `PUT /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}/annotations`
+
+**Save Contact Annotation**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+<details><summary>Request body — <code>ContactNote</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `site_id` | `string` | yes | — |  |
+| `receptor_record` | `integer` | yes | — |  |
+| `note` | `string` | yes | — |  |
+
+</details>
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}/complex`
+
+**Export Project Pose Complex**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}/contacts`
+
+**Analyze Project Pose**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}/contacts`
+
+**Saved Project Contacts**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}/coordinates`
+
+**Read Project Pose Coordinates**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/poses/{ordinal}/plip-input`
+
+**Read Plip Pose Input**
+
+Return a prepared input, not a claim that PLIP verified or assessed it.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `ordinal` | path | `integer` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/resources`
+
+**Read Project Attempt Resources**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/attempts/{attempt_id}/{kind}`
+
+**Read Project Attempt Record**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `attempt_id` | path | `string` | yes |  |
+| `kind` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/copy`
+
+**Copy Portable Project**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>PortableProjectName</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `name` | `string` | yes | — |  |
+
+</details>
+
+Responses: `201`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/descriptors`
+
+**Index Library Descriptors**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/files`
+
+**Import Portable Structure**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `role` | query | `string` | yes |  |
+| `name` | query | `string` | yes |  |
+
+Responses: `201`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/providers`
+
+**Import Library Provider**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>LibraryProviderBatch</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `provider` | `string` | yes | — |  |
+| `identifiers` | array of `string` | yes | — |  |
+
+</details>
+
+Responses: `201`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/sdf`
+
+**Import Portable Sdf**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `name` | query | `string` | yes |  |
+| `naming_property` | query | `string` | no |  |
+
+Responses: `201`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/{asset_id}/flexible-bonds`
+
+**Preview Project Flexible Bonds**
+
+Use the same cleaning and Meeko output as preparation without saving artifacts.
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>FlexibleReceptorSelection</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `keep_chain` | `string` | no | `""` |  |
+| `remove_water` | `boolean` | no | `true` |  |
+| `remove_ligands` | `boolean` | no | `true` |  |
+| `remove_ions` | `boolean` | no | `true` |  |
+| `flexible_residues` | array of `string` | no | `[]` |  |
+
+</details>
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/{asset_id}/prepare`
+
+**Prepare Project Ligand**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>LibraryLigandPrepRequest</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `generate_3d` | `boolean` | no | `false` |  |
+| `flexibility` | `LigandFlexibilityProfile` | no | — |  |
+
+</details>
+
+Responses: `201`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/{asset_id}/prepare-receptor`
+
+**Prepare Project Receptor**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>ProjectReceptorPreparation</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `keep_chain` | `string` | no | `""` |  |
+| `remove_water` | `boolean` | no | `true` |  |
+| `remove_ligands` | `boolean` | no | `true` |  |
+| `remove_ions` | `boolean` | no | `true` |  |
+| `flexible_residues` | array of `string` | no | `[]` |  |
+| `bond_locks` | array of `ReceptorBondLock` | no | `[]` |  |
+
+</details>
+
+Responses: `201`, `422`
+
+### `GET /api/projects/portable/{project_id}/library/{asset_id}/preview`
+
+**Preview Library Structure**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/library/{asset_id}/receptor-analysis`
+
+**Analyze Project Receptor**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/{asset_id}/receptor-edit`
+
+**Save Receptor Edit**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>ReceptorEditCommit</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `options` | `ReceptorEditOptions` | yes | — |  |
+| `preview_sha256` | `string` | yes | — |  |
+
+</details>
+
+Responses: `201`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/{asset_id}/receptor-edit/preview`
+
+**Preview Receptor Edit**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>ReceptorEditOptions</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `keep_chain` | `string` | no | `""` |  |
+| `remove_water` | `boolean` | no | `false` |  |
+| `remove_explicit_hydrogens` | `boolean` | no | `false` |  |
+| `remove_hetero_codes` | array of `string` | no | `[]` |  |
+
+</details>
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/library/{asset_id}/receptor-transforms`
+
+**List Receptor Transforms**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/library/{asset_id}/receptor-transforms`
+
+**Save Receptor Transform**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+Responses: `201`, `422`
+
+### `GET /api/projects/portable/{project_id}/library/{asset_id}/receptor-transforms/{output_id}`
+
+**Download Receptor Transform**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+| `output_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `PUT /api/projects/portable/{project_id}/library/{asset_id}/visibility`
+
+**Change Library Visibility**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `asset_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>LibraryVisibility</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `archived` | `boolean` | yes | — |  |
+
+</details>
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/runs`
+
+**Start Project Run**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>ProjectRunRequest</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `receptors` | array of `ReceptorSetup` | yes | — |  |
+| `ligands` | array of `string` | yes | — |  |
+| `scoring` | `string` | no | `"vina"` |  |
+| `autodock` | `AutoDockOptions`, optional | no | — |  |
+| `energy_range` | `number`, optional | no | — |  |
+| `seed` | `integer` | no | `42` |  |
+| `exhaustiveness` | `integer` | no | `8` |  |
+| `cpu_per_pair` | `integer` | no | `1` |  |
+| `concurrency` | `integer` | no | `1` |  |
+| `cpu_budget` | `integer` | no | `1` |  |
+| `modes` | `integer` | no | `9` |  |
+
+</details>
+
+Responses: `202`, `422`
+
+### `GET /api/projects/portable/{project_id}/runs/{run_id}`
+
+**Read Project Run**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `run_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/runs/{run_id}/cancel`
+
+**Cancel Project Pairs**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `run_id` | path | `string` | yes |  |
+| `job_id` | query | `string`, optional | no |  |
+
+Responses: `202`, `422`
+
+### `POST /api/projects/portable/{project_id}/runs/{run_id}/concurrency`
+
+**Update Project Concurrency**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `run_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>QueueCapacity</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `concurrency` | `integer` | no | `1` |  |
+
+</details>
+
+Responses: `200`, `422`
+
+### `GET /api/projects/portable/{project_id}/runs/{run_id}/contacts`
+
+**Export Project Contacts**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `run_id` | path | `string` | yes |  |
+| `scope` | query | `string` | yes |  |
+| `attempt_id` | query | `string`, optional | no |  |
+| `ordinal` | query | `integer`, optional | no |  |
+| `site_id` | query | `string`, optional | no |  |
+| `kind` | query | `string`, optional | no |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/runs/{run_id}/recover`
+
+**Recover Project Run**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `run_id` | path | `string` | yes |  |
+
+Responses: `200`, `422`
+
+### `POST /api/projects/portable/{project_id}/runs/{run_id}/retry`
+
+**Restart Project Pairs**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `run_id` | path | `string` | yes |  |
+
+<details><summary>Request body — <code>QueueRetry</code></summary>
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `concurrency` | `integer` | no | `1` |  |
+| `cpu_budget` | `integer` | no | `1` |  |
+| `job_ids` | array of `string` | yes | — |  |
+
+</details>
+
+Responses: `202`, `422`
+
+### `POST /api/projects/portable/{project_id}/structures`
+
+**Attach Portable Structure**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `role` | query | `string` | yes |  |
+| `name` | query | `string` | yes |  |
+
+Responses: `201`, `422`
+
+### `GET /api/projects/portable/{project_id}/structures/{version_id}`
+
+**Read Portable Structure**
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `project_id` | path | `string` | yes |  |
+| `version_id` | path | `string` | yes |  |
 
 Responses: `200`, `422`
 
@@ -1317,4 +1974,4 @@ Responses: `200`
 
 ## Schemas
 
-The OpenAPI document defines 104 component schemas. They are not reproduced here — read them in [`openapi.json`](openapi.json), or browse them with the type-aware rendering at <http://127.0.0.1:8299/redoc> while the backend runs.
+The OpenAPI document defines 165 component schemas. They are not reproduced here — read them in [`openapi.json`](openapi.json), or browse them with the type-aware rendering at <http://127.0.0.1:8299/redoc> while the backend runs.

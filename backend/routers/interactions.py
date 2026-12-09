@@ -80,26 +80,29 @@ _AD_ACCEPTOR_TYPES = {"OA", "OS", "NA", "NS", "SA"}
 
 def _parse_pdbqt_atoms(path: str) -> list[dict]:
     """Extract atom records from a PDBQT file."""
-    atoms = []
     with open(path, "r") as f:
-        for line in f:
-            if line.startswith(("ATOM", "HETATM")):
-                try:
-                    raw_type = line[77:79].strip() if len(line) > 77 else line[12:16].strip()[0]
-                    atoms.append({
-                        "name": line[12:16].strip(),
-                        "resname": line[17:20].strip(),
-                        "chain": line[21].strip(),
-                        "resseq": int(line[22:26]),
-                        "x": float(line[30:38]),
-                        "y": float(line[38:46]),
-                        "z": float(line[46:54]),
-                        "element": _ad_type_to_element(raw_type),
-                        "ad_type": raw_type,
-                        "charge": float(line[70:76]) if len(line) > 76 else 0.0,
-                    })
-                except (ValueError, IndexError):
-                    continue
+        return parse_pdbqt_atom_lines(f)
+
+
+def parse_pdbqt_atom_lines(lines) -> list[dict]:
+    """Shared record parser; project reports additionally retain atom identity."""
+    atoms = []
+    for ordinal, line in enumerate(lines, 1):
+        if not line.startswith(("ATOM", "HETATM")):
+            continue
+        try:
+            raw_type = line[77:79].strip() if len(line) > 77 else line[12:16].strip()[0]
+            x, y, z = (float(line[start:start + 8]) for start in (30, 38, 46))
+            charge = float(line[70:76]) if len(line) > 76 else 0.0
+            if not all(map(math.isfinite, (x, y, z, charge))):
+                continue
+            atoms.append({
+                "name": line[12:16].strip(), "resname": line[17:20].strip(), "chain": line[21].strip(),
+                "resseq": int(line[22:26]), "insertion": line[26:27].strip(), "record": ordinal,
+                "x": x, "y": y, "z": z, "element": _ad_type_to_element(raw_type), "ad_type": raw_type, "charge": charge,
+            })
+        except (ValueError, IndexError):
+            continue
     return atoms
 
 

@@ -50,6 +50,10 @@ contains both engines (Vina fetched from upstream by SHA-256, Open Babel install
 from conda-forge). Publishing that image to a registry is a redistribution, and
 the corresponding upstream license obligations apply.
 
+The macOS build stages the official Vina 1.2.6 binary matching the DMG's native
+architecture, using the SHA-256 values in `scripts/stage_macos_tools.py`. It
+includes the same unmodified Apache-2.0 license text and does not bundle Open Babel.
+
 ### 1.2 GPL-2.0 compliance (Open Babel)
 
 Open Babel is licensed under the GNU General Public License, version 2. Helix Core invokes
@@ -88,12 +92,14 @@ build identifiers, declared licenses, and corresponding license files are record
 
 ### 1.3 Apache-2.0 compliance (AutoDock Vina)
 
-The bundled `vina.exe` and Linux `tools/vina` are the official upstream v1.2.6
-Windows and Linux release assets, respectively, and are unmodified.
+The Windows `vina.exe` and Linux and macOS `tools/vina` inputs are the official
+upstream v1.2.6 release assets. The macOS packaging step signs the staged binary;
+it does not modify its source.
 Apache-2.0 §4 requires that redistributions carry a copy of the license and retain the
 attribution notices. The unmodified license text from the v1.2.6 source tag is carried as
 `tools/LICENSE.AutoDock-Vina.txt`. It is hashed in `tools_manifest.json` for Windows and
-`linux_tools_manifest.json` for Linux, and is included in every application package.
+`linux_tools_manifest.json` for Linux, and `scripts/stage_macos_tools.py` for macOS.
+It is included in every application package.
 Vina is not modified, so no "changed files" notice is required.
 
 ---
@@ -153,6 +159,14 @@ Principal runtime and build dependencies (see `frontend/package.json` for the fu
 | @playwright/test | Apache-2.0 |
 
 ---
+
+## 4. Optional external PLIP executable
+
+[PLIP 3.0.1](https://pypi.org/project/plip/3.0.1/) is published under GPL-2.0-only.
+Helix does not import or bundle PLIP or its runtime dependencies. If installed and
+configured separately, Helix invokes it as a separate process and validates the
+resulting local XML. Built-in Helix contacts and offline review of accepted
+reports do not require PLIP.
 
 *To regenerate the Python license summary:*
 

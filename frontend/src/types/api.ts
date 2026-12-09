@@ -48,6 +48,45 @@ export interface FetchPDBResponse {
   message: string
 }
 
+/* ---- 3D Structure Viewer ---- */
+export type StructureSource =
+  | 'pdb'
+  | 'pdb_ihm'
+  | 'swiss_model'
+  | 'alphafold'
+  | 'model_archive'
+  | 'pubchem'
+  | 'url'
+  | 'local_file'
+
+export type StructureFormat = 'pdb' | 'pdbqt' | 'mmcif' | 'mol2' | 'sdf' | 'mol'
+
+export interface StructureLoadRequest {
+  source: Exclude<StructureSource, 'local_file'>
+  identifier: string
+  output_dir: string
+}
+
+export interface StructureAsset {
+  source: StructureSource
+  identifier: string
+  display_name: string
+  path: string
+  format: StructureFormat
+  classification: string
+  original_url: string | null
+  model_page_url: string | null
+  sha256: string
+  bytes: number
+  retrieved_at: string
+  warnings: string[]
+  metadata: Record<string, unknown>
+}
+
+export interface StructureLoadResponse {
+  asset: StructureAsset
+}
+
 /* ---- UniProt ---- */
 export interface UniprotInfo {
   accession: string
@@ -130,7 +169,7 @@ export interface BatchResponse {
 /* ---- Minimization ---- */
 export interface MinimizeRequest {
   directory: string
-  force_field?: string
+  force_field?: 'UFF' | 'MMFF94' | 'MMFF94s'
 }
 
 export interface MinimizeResponse {

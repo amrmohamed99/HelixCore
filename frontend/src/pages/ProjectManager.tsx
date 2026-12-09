@@ -2,7 +2,7 @@
    Project Manager — save / load / delete workspace snapshots
    ================================================================ */
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import * as api from '@/lib/api'
 import type { Project } from '@/types/api'
 import { useKernel } from '@/hooks/useKernel'
@@ -11,6 +11,7 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { useProjectState } from '@/hooks/useProjectState'
 import { PageShell, Alert, FilePicker, Tooltip, ConfirmDialog, EmptyState } from '@/components/shared'
 import s from '@/styles/shared.module.css'
+import PortableProjects from './PortableProjects'
 
 const EMPTY: Project = { id: '', name: '', target_name: '', pdb_id: '', receptor_path: '', notes: '', created: '' }
 
@@ -22,6 +23,8 @@ export default function ProjectManager() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [migration, setMigration] = useState<{ id: string; name: string } | null>(null)
+  const clearMigration = useCallback(() => setMigration(null), [])
   const { saveToProject, restoreFromProject } = useProjectState()
 
   useKeyboardShortcuts([
@@ -151,6 +154,7 @@ export default function ProjectManager() {
                         <button className={s.btnSmall} onClick={() => handleLoad(p.id)}>Open</button>
                         <Tooltip text="Save the current page inputs and pipeline state into this project"><button className={s.btnSmall} onClick={() => saveToProject(p)}>💾 Save Session</button></Tooltip>
                         <Tooltip text="Restore all saved page inputs and pipeline state from this project"><button className={s.btnSmall} onClick={async () => { await restoreFromProject(p.id); refresh() }}>📂 Restore</button></Tooltip>
+                        <button className={`${s.btnSecondary} ${s.btnSmall}`} onClick={() => setMigration({ id: p.id, name: p.name })}>Copy to Portable</button>
                         <button className={`${s.btnSmall} ${s.btnSecondary}`} onClick={() => setDeleteTarget(p.id)} aria-label="Delete project">🗑</button>
                       </div>
                     </td>
@@ -161,6 +165,8 @@ export default function ProjectManager() {
           </div>
         )}
       </div>
+
+      <PortableProjects migration={migration} onMigrationHandled={clearMigration} />
 
       <ConfirmDialog
         open={!!deleteTarget}

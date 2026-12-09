@@ -1,5 +1,5 @@
 """
-Helix Core v3.0.0 — FastAPI Application Entry Point
+Helix Core — FastAPI Application Entry Point
 """
 
 import os
@@ -34,6 +34,7 @@ from backend.routers import projects, watchlist, resolve, activity, prepare
 from backend.routers import compare, pharmacophore
 from backend.routers import ws, report, fragments, scaffold
 from backend.routers import jobs
+from backend.routers import structures
 
 
 @asynccontextmanager
@@ -77,6 +78,7 @@ app.add_middleware(
 # --- Register Routers ---
 app.include_router(jobs.router,        prefix="/api/jobs",       tags=["Jobs"])
 app.include_router(system.router,      prefix="/api/system",     tags=["System"])
+app.include_router(structures.router,  prefix="/api/structures", tags=["3D Structure Viewer"])
 app.include_router(fetch.router,       prefix="/api/fetch",      tags=["PDB Fetcher"])
 app.include_router(pocket.router,      prefix="/api/pocket",     tags=["Pocket Analyzer"])
 app.include_router(batch.router,       prefix="/api/batch",      tags=["Batch Generator"])

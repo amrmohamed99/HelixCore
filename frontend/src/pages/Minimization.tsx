@@ -23,7 +23,7 @@ export default function Minimization() {
   const timer = useTimer()
   const { getSignal, abort, isAborted } = useAbortController()
   const [directory, setDirectory] = useState('')
-  const [forceField, setForceField] = useState('MMFF94')
+  const [forceField, setForceField] = useState<'UFF' | 'MMFF94' | 'MMFF94s'>('MMFF94')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<MinimizeResponse | null>(null)
   const [error, setError] = useState('')
@@ -69,8 +69,8 @@ export default function Minimization() {
     <PageShell
       emoji="⚡"
       title="Minimization"
-      subtitle="Optimize ligand geometry with force field energy minimization"
-      infoTooltip="Optimize ligand 3D geometries using molecular mechanics force field energy minimization to remove steric clashes and find low-energy conformations."
+      subtitle="RDKit-only force-field minimization for ligand structures"
+      infoTooltip="Optimize ligand 3D geometries with RDKit. Protein and nucleic-acid PDB files are rejected and left unchanged because this workflow is not a macromolecular minimizer."
       helpUrl="https://www.rdkit.org/docs/GettingStartedInPython.html#working-with-3d-molecules"
       nextStep={{ label: 'Convert', path: '/convert' }}
     >
@@ -82,17 +82,21 @@ export default function Minimization() {
             value={directory}
             onChange={setDirectory}
             directory
-            placeholder="Select folder with PDB files…"
+            placeholder="Select folder with ligand SDF or PDB files…"
           />
           <div className={s.formGroup}>
-            <label className={s.label} htmlFor="min-ff">Force Field <Tooltip text="Molecular mechanics force field — MMFF94 is recommended for drug-like molecules, UFF is a universal fallback">ⓘ</Tooltip></label>
-            <select id="min-ff" className={s.select} value={forceField} onChange={(e) => setForceField(e.target.value)}>
+            <label className={s.label} htmlFor="min-ff">RDKit Force Field <Tooltip text="MMFF94 is recommended for supported drug-like ligands. UFF covers more ligand atom types but is not a protein force field.">ⓘ</Tooltip></label>
+            <select id="min-ff" className={s.select} value={forceField} onChange={(e) => setForceField(e.target.value as 'UFF' | 'MMFF94' | 'MMFF94s')}>
               <option value="MMFF94">MMFF94</option>
               <option value="MMFF94s">MMFF94s</option>
               <option value="UFF">UFF</option>
             </select>
           </div>
         </div>
+        <Alert
+          variant="info"
+          message="Ligands only. Protein and nucleic-acid PDB files are detected, rejected, and left unchanged. Use receptor preparation for protein structures."
+        />
         <div className={s.actions} style={{ marginTop: 16 }}>
           <button className={s.btnPrimary} onClick={handleMinimize} disabled={loading || !directory}>
             {loading ? <><span className={s.spinnerSmall} /> Minimizing…</> : '⚡ Run Minimization'}
@@ -118,7 +122,7 @@ export default function Minimization() {
           <div className={s.statsGrid}>
             <div className={s.card} style={{ textAlign: 'center' }}>
               <strong style={{ color: 'var(--green)', fontSize: '1.5rem' }}>{result.processed}</strong>
-              <p className={s.label}>Processed <Tooltip text="Number of ligand PDB files successfully energy-minimized">ⓘ</Tooltip></p>
+              <p className={s.label}>Processed <Tooltip text="Number of ligand SDF or PDB files successfully energy-minimized with RDKit">ⓘ</Tooltip></p>
             </div>
             <div className={s.card} style={{ textAlign: 'center' }}>
               <strong style={{ color: result.failed > 0 ? 'var(--rose)' : 'var(--text-muted)', fontSize: '1.5rem' }}>{result.failed}</strong>

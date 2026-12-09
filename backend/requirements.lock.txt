@@ -1,4 +1,4 @@
-# Helix Core v3.0.0 — pinned backend environment
+# Helix Core — pinned backend environment
 #
 # These are the exact direct-dependency versions resolved in the environment that
 # produced the controlled redocking, scalability, and same-engine comparative

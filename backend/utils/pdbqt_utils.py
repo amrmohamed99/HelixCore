@@ -38,42 +38,34 @@ def fix_receptor_pdbqt(pdbqt_path: str) -> None:
 
 def validate_receptor_pdbqt(pdbqt_path: str) -> None:
     """Validate that a receptor PDBQT is rigid and contains atom records."""
-    atom_count = 0
-    ligand_tags: set[str] = set()
-
     with open(pdbqt_path, "r") as f:
-        for line in f:
-            tag = line.split()[0] if line.strip() else ""
-            if line.startswith(("ATOM", "HETATM")):
-                atom_count += 1
-            if tag in _LIGAND_TAGS:
-                ligand_tags.add(tag)
-
-    if atom_count == 0:
-        raise ValueError("Receptor PDBQT contains no ATOM/HETATM records")
-    if ligand_tags:
-        raise ValueError(
-            "Receptor PDBQT contains ligand-format tag(s): " + ", ".join(sorted(ligand_tags))
-        )
+        check_pdbqt_records(f, "receptor")
 
 
 def validate_ligand_pdbqt(pdbqt_path: str) -> None:
     """Validate that a ligand PDBQT has atoms and ligand torsion metadata."""
+    with open(pdbqt_path, "r") as f:
+        check_pdbqt_records(f, "ligand")
+
+
+def check_pdbqt_records(lines, role: str) -> None:
+    """Check prepared-file markers in already loaded text or an open file."""
     atom_count = 0
     tags: set[str] = set()
-
-    with open(pdbqt_path, "r") as f:
-        for line in f:
-            tag = line.split()[0] if line.strip() else ""
-            if line.startswith(("ATOM", "HETATM")):
-                atom_count += 1
-            if tag in _LIGAND_TAGS:
-                tags.add(tag)
-
-    if atom_count == 0:
-        raise ValueError("Ligand PDBQT contains no ATOM/HETATM records")
+    for line in lines:
+        tag = line.split(maxsplit=1)[0] if line.strip() else ""
+        if line.startswith(("ATOM", "HETATM")):
+            atom_count += 1
+        if tag in _LIGAND_TAGS:
+            tags.add(tag)
+    if not atom_count:
+        raise ValueError(f"{role.capitalize()} PDBQT contains no ATOM/HETATM records")
+    if role == "receptor" and tags:
+        raise ValueError(
+            "Receptor PDBQT contains ligand-format tag(s): " + ", ".join(sorted(tags))
+        )
     missing = {"ROOT", "ENDROOT", "TORSDOF"} - tags
-    if missing:
+    if role == "ligand" and missing:
         raise ValueError("Ligand PDBQT missing required ligand tag(s): " + ", ".join(sorted(missing)))
 
 

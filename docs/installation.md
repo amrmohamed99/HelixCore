@@ -299,7 +299,7 @@ PYTHONPATH=. python -m uvicorn backend.main:app --host 127.0.0.1 --port 8299 --r
 python run_backend.py
 ```
 
-Health check: `curl http://127.0.0.1:8299/api/health` → `{"status":"online","version":"3.0.0"}`
+Health check: `curl http://127.0.0.1:8299/api/health` → `{"status":"online","version":"1.0.0"}`
 
 ---
 
@@ -369,7 +369,7 @@ cd frontend; npm run package      # → frontend/release/
 > output. Run the fetch script first and treat that warning as fatal.
 
 `.\build_portable.ps1` runs the whole chain and produces
-`frontend/release/HelixCore-3.0.0-portable.exe`.
+`frontend/release/HelixCore-1.0.0-portable.exe`.
 
 The Windows release backend must be frozen with CPython 3.12.1–3.12.x.
 CPython 3.12.0 has a bytecode-compiler defect that breaks frozen SciPy imports,
@@ -389,8 +389,8 @@ npm run package:linux
 
 This produces:
 
-- `frontend/release/HelixCore-3.0.0-linux-x64.AppImage`
-- `frontend/release/HelixCore-3.0.0-linux-x64.deb`
+- `frontend/release/HelixCore-1.0.0-linux-x64.AppImage`
+- `frontend/release/HelixCore-1.0.0-linux-x64.deb`
 
 Build release artifacts on Ubuntu 22.04 (glibc 2.35). PyInstaller does not bundle
 glibc, so building on a newer system raises the minimum runtime version. PyInstaller
@@ -402,15 +402,15 @@ in `linux_tools_manifest.json`. Open Babel remains a host dependency. Installing
 `.deb` pulls the distribution's `openbabel` package automatically:
 
 ```bash
-sudo apt install ./frontend/release/HelixCore-3.0.0-linux-x64.deb
+sudo apt install ./frontend/release/HelixCore-1.0.0-linux-x64.deb
 ```
 
 For the AppImage, install Open Babel and the colour-emoji font first:
 
 ```bash
 sudo apt-get install -y openbabel fonts-noto-color-emoji
-chmod +x frontend/release/HelixCore-3.0.0-linux-x64.AppImage
-./frontend/release/HelixCore-3.0.0-linux-x64.AppImage
+chmod +x frontend/release/HelixCore-1.0.0-linux-x64.AppImage
+./frontend/release/HelixCore-1.0.0-linux-x64.AppImage
 ```
 
 ---

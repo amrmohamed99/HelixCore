@@ -59,7 +59,9 @@ export default function ForceGraph({ data, width = 700, height = 500, showLabels
   const [hoveredNode, setHoveredNode] = useState<string | null>(null)
 
   const renderGraph = useCallback(() => {
-    const svg = d3.select(svgRef.current)
+    const element = svgRef.current
+    if (!element) return
+    const svg = d3.select(element)
     svg.selectAll('*').remove()
 
     if (!data.nodes.length) return
@@ -93,7 +95,7 @@ export default function ForceGraph({ data, width = 700, height = 500, showLabels
     let edgeLabels: d3.Selection<SVGTextElement, GraphEdge, SVGGElement, unknown> | null = null
     if (showLabels) {
       edgeLabels = container.append('g')
-        .selectAll('text')
+        .selectAll<SVGTextElement, GraphEdge>('text')
         .data(data.edges)
         .join('text')
         .text(d => (d as GraphEdge).label || (d as GraphEdge).type)
@@ -105,7 +107,7 @@ export default function ForceGraph({ data, width = 700, height = 500, showLabels
 
     // Nodes
     const node = container.append('g')
-      .selectAll('g')
+      .selectAll<SVGGElement, GraphNode>('g')
       .data(data.nodes)
       .join('g')
       .call(d3.drag<SVGGElement, GraphNode>()
@@ -154,7 +156,7 @@ export default function ForceGraph({ data, width = 700, height = 500, showLabels
       node.attr('transform', d => `translate(${d.x}, ${d.y})`)
     })
 
-    return () => simulation.stop()
+    return () => { simulation.stop() }
   }, [data, width, height, showLabels])
 
   useEffect(() => {
