@@ -5,6 +5,7 @@
    ================================================================ */
 
 import { test, expect } from '../fixtures'
+import { version } from '../../package.json'
 
 test.describe('App Launch', () => {
   test('main window is visible', async ({ page }) => {
@@ -17,7 +18,7 @@ test.describe('App Launch', () => {
     const logo = page.locator('[data-tour="titlebar-logo"]')
     await expect(logo).toBeVisible()
     await expect(logo.locator('text=HELIX CORE')).toBeVisible()
-    await expect(logo.locator('text=v3.0')).toBeVisible()
+    await expect(logo.getByText(`v${version}`, { exact: true })).toBeVisible()
   })
 
   test('has window control buttons', async ({ page }) => {
@@ -32,7 +33,7 @@ test.describe('App Launch', () => {
   })
 
   test('statusbar is visible', async ({ page }) => {
-    await expect(page.getByText('Helix Core v3.0')).toBeVisible()
+    await expect(page.getByText(`Helix Core v${version}`, { exact: true })).toBeVisible()
   })
 
   test('sidebar exposes every workflow destination', async ({ page }) => {
