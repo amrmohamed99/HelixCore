@@ -5,11 +5,14 @@
     "name": "helixcore-tools-win-x64",
     "platform": "win32-x64",
     "asset": "helixcore-tools-win-x64.zip",
-    "release_tag": "v3.0.0",
-    "url": "https://github.com/amrmohamed99/HelixCore/releases/download/v3.0.0/helixcore-tools-win-x64.zip",
+    "release_tag": "v1.0.0",
+    "url": "https://github.com/amrmohamed99/HelixCore/releases/download/v1.0.0/helixcore-tools-win-x64.zip",
+    "fallback_urls": [
+      "https://github.com/amrmohamed99/HelixCore/releases/download/v3.0.0/helixcore-tools-win-x64.zip"
+    ],
     "archive_root": "tools/",
     "archive_sha256": "8b7011ca757c222e295095c8d1efe5cfac53166896ff1bd0bdfb3cb91098f2b5",
-    "archive_sha256_note": "SHA-256 of the deterministic v3.0.0 release archive. fetch_tools.py also hashes every member and rejects any file the manifest does not describe, so a matching extraction is byte-identical to this tree.",
+    "archive_sha256_note": "SHA-256 of the byte-identical deterministic release archive hosted on v1.0.0 once published. Until then, fetch_tools.py falls back to the v3.0.0 asset; both are required to match this same SHA-256. fetch_tools.py also hashes every member and rejects any file the manifest does not describe, so a matching extraction is byte-identical to this tree.",
     "include": [
       "vina.exe",
       "LICENSE.AutoDock-Vina.txt",

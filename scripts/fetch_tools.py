@@ -373,6 +373,24 @@ def download(url: str, out_path: Path) -> int:
     return received
 
 
+def download_with_fallbacks(urls: list[str], out_path: Path) -> tuple[str, int]:
+    """Try download URLs in order, returning the URL and byte count that worked."""
+    errors: list[str] = []
+    for index, url in enumerate(urls):
+        try:
+            return url, download(url, out_path)
+        except ToolsError as exc:
+            errors.append(f"{url}: {exc}")
+            if index + 1 < len(urls):
+                print(
+                    f"download failed for {url}; trying fallback URL {urls[index + 1]}",
+                    file=sys.stderr,
+                )
+    if not errors:
+        raise ToolsError("no download URLs were provided")
+    raise ToolsError("all download URLs failed:\n  " + "\n  ".join(errors))
+
+
 # --------------------------------------------------------------------------- #
 # Manifest generation                                                          #
 # --------------------------------------------------------------------------- #
@@ -539,7 +557,24 @@ def main(argv: list[str] | None = None) -> int:
     local_archive = args.archive or (
         Path(os.environ["HELIX_TOOLS_ARCHIVE"]) if os.environ.get("HELIX_TOOLS_ARCHIVE") else None
     )
-    url = args.url or os.environ.get("HELIX_TOOLS_URL") or bundle.get("url")
+    # An explicit --url (or HELIX_TOOLS_URL) is a deliberate override and is
+    # tried alone. The manifest's primary URL gets its declared fallbacks.
+    if args.url is not None:
+        download_urls = [args.url]
+    elif os.environ.get("HELIX_TOOLS_URL"):
+        download_urls = [os.environ["HELIX_TOOLS_URL"]]
+    else:
+        primary_url = bundle.get("url")
+        fallback_urls = bundle.get("fallback_urls", [])
+        if fallback_urls is None:
+            fallback_urls = []
+        if not isinstance(fallback_urls, list) or any(
+            not isinstance(candidate, str) or not candidate for candidate in fallback_urls
+        ):
+            print("error: bundle.fallback_urls must be a list of non-empty URLs", file=sys.stderr)
+            return EXIT_USAGE
+        download_urls = [primary_url] if primary_url else []
+        download_urls.extend(fallback_urls)
 
     temp_dir: str | None = None
     try:
@@ -550,7 +585,7 @@ def main(argv: list[str] | None = None) -> int:
                 return EXIT_USAGE
             print(f"using local archive {archive_path}")
         else:
-            if not url:
+            if not download_urls:
                 print(
                     "error: no download URL. The manifest has no bundle.url — pass --url "
                     "or --archive.",
@@ -559,9 +594,9 @@ def main(argv: list[str] | None = None) -> int:
                 return EXIT_USAGE
             temp_dir = tempfile.mkdtemp(prefix="helix-tools-dl-")
             archive_path = Path(temp_dir) / (bundle.get("asset") or "tools.zip")
-            print(f"fetching {url}")
             try:
-                download(url, archive_path)
+                url, _received = download_with_fallbacks(download_urls, archive_path)
+                print(f"fetched {url}")
             except ToolsError as exc:
                 print(f"error: {exc}", file=sys.stderr)
                 return EXIT_DOWNLOAD_FAILED
