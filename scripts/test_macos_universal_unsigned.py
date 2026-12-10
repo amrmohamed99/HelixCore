@@ -153,6 +153,29 @@ class MainAndBuildTest(TestCase):
         self.assertIn("fs.existsSync(archBackendExe)", text)
         self.assertIn("standardBackendExe", text)
 
+    def test_macho_zerofill_detector_and_repair(self):
+        import struct
+        import tempfile
+        from fix_macos_macho_zerofill import find_bad_zerofill_sections, repair_file
+
+        # Build minimal synthetic Mach-O 64-bit binary with one LC_SEGMENT_64 and one __DATA/__thread_bss (0x12) section.
+        header = struct.pack("<IIIIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, 1, 72 + 80, 0, 0)
+        seg_cmd = struct.pack("<II16sQQQQIIII", 0x19, 72 + 80, b"__DATA".ljust(16, b"\x00"), 0, 0, 0, 0, 3, 3, 1, 0)
+        sect = struct.pack(
+            "<16s16sQQIIIIIIII",
+            b"__thread_bss".ljust(16, b"\x00"),
+            b"__DATA".ljust(16, b"\x00"),
+            0, 16, 115000, 3, 0, 0, 0x12, 0, 0, 0,
+        )
+        blob = header + seg_cmd + sect
+        self.assertEqual(len(find_bad_zerofill_sections(blob)), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "_spropack.so"
+            target.write_bytes(blob)
+            repaired = repair_file(target, resign=False)
+            self.assertEqual(len(repaired), 1)
+            self.assertEqual(find_bad_zerofill_sections(target.read_bytes()), [])
+
     def test_frontend_build(self):
         npm = "npm.cmd" if os.name == "nt" else "npm"
         result = subprocess.run([npm, "run", "build"], cwd=ROOT / "frontend", check=False,

@@ -48,7 +48,7 @@ export default function App() {
       )}
       <HashRouter>
         <Routes>
-          <Route element={<Layout />}>
+          <Route element={<Layout onboardingActive={showOnboarding} />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/fetch" element={<PdbFetch />} />
             <Route path="/viewer" element={<StructureExplorer />} />

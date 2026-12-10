@@ -106,6 +106,7 @@ trap cleanup EXIT
 mkdir -p "$stage/backend/x64" "$stage/backend/arm64" "$stage/tools"
 cp -R -P "$x64_backend/." "$stage/backend/x64/"
 cp -R -P "$arm64_backend/." "$stage/backend/arm64/"
+"$python" scripts/fix_macos_macho_zerofill.py "$stage/backend/x64" "$stage/backend/arm64"
 cp "$x64_tools/LICENSE.AutoDock-Vina.txt" "$stage/tools/LICENSE.AutoDock-Vina.txt"
 xcrun lipo "$x64_vina" "$arm64_vina" -create -output "$stage/tools/vina"
 chmod +x "$stage/tools/vina" "$stage/backend/x64/backend" "$stage/backend/arm64/backend"

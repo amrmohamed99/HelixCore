@@ -1,8 +1,8 @@
 """
-Helix Core v3.0 — Backend entry point.
+Helix Core 1.0.0 — Backend entry point.
 
-Production entry point for either Nuitka-compiled or development runs.
-Configures crash logging before starting the FastAPI server.
+Production entry point for frozen (PyInstaller) or development runs.
+Configures TLS CA certificates and crash logging before starting FastAPI.
 """
 
 import sys
@@ -20,6 +20,18 @@ if getattr(sys, "frozen", False):
         tools_candidate = os.path.join(exe_dir, "..", "tools")
         if os.path.isdir(tools_candidate):
             os.environ["HELIX_TOOLS_DIR"] = os.path.abspath(tools_candidate)
+
+    # Frozen CPython on macOS compiles OpenSSL against a non-existent build path,
+    # causing urllib HTTPS fetches (PubChem, RCSB, ChEMBL, etc.) to fail unless
+    # SSL_CERT_FILE points at the bundled certifi CA store.
+    try:
+        import certifi
+        ca_bundle = certifi.where()
+        if ca_bundle and os.path.isfile(ca_bundle):
+            os.environ.setdefault("SSL_CERT_FILE", ca_bundle)
+            os.environ.setdefault("REQUESTS_CA_BUNDLE", ca_bundle)
+    except Exception:
+        pass
 
 import uvicorn
 

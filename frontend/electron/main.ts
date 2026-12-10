@@ -25,6 +25,8 @@ let splashWindow: BrowserWindow | null = null
 let backendProcess: ChildProcess | null = null
 let weOwnBackend = false   // true only if WE spawned the backend
 let backendCrashCount = 0
+let isQuitting = false
+let restartTimer: ReturnType<typeof setTimeout> | null = null
 const MAX_BACKEND_RESTARTS = 3
 
 /* ------------------------------------------------------------------ */
@@ -231,15 +233,19 @@ async function spawnBackend(): Promise<void> {
     backendProcess = null
 
     // Auto-restart if crashed unexpectedly and we own the process
-    if (weOwnBackend && code !== 0 && code !== null) {
+    if (!isQuitting && weOwnBackend && code !== 0 && code !== null) {
       backendCrashCount++
       if (backendCrashCount <= MAX_BACKEND_RESTARTS) {
         const delay = Math.pow(2, backendCrashCount) * 1000 // 2s, 4s, 8s
         console.log(`[Backend] Restarting in ${delay}ms (attempt ${backendCrashCount}/${MAX_BACKEND_RESTARTS})`)
         sendToRenderer('backend:restarting', backendCrashCount)
-        setTimeout(async () => {
+        if (restartTimer) clearTimeout(restartTimer)
+        restartTimer = setTimeout(async () => {
+          restartTimer = null
+          if (isQuitting) return
           try {
             await spawnBackend()
+            if (isQuitting) return
             const healthy = await pollBackendHealth(15, 1000)
             if (healthy) {
               console.log('[Backend] Restart successful')
@@ -302,6 +308,10 @@ function pollBackendHealth(retries = 30, interval = 1000): Promise<boolean> {
 }
 
 function killBackend(): void {
+  if (restartTimer) {
+    clearTimeout(restartTimer)
+    restartTimer = null
+  }
   if (!backendProcess || !weOwnBackend) return
   const processToStop = backendProcess
   /* Mark this as an intentional shutdown before signalling. Otherwise a
@@ -763,7 +773,7 @@ app.whenReady().then(async () => {
   /* Periodic health watchdog — detect silent backend crashes */
   let consecutiveFailures = 0
   setInterval(() => {
-    if (!weOwnBackend || !mainWindow) return
+    if (isQuitting || !weOwnBackend || !mainWindow) return
     const req = http.get(`${BACKEND_URL}/api/health`, (res) => {
       if (res.statusCode === 200) {
         consecutiveFailures = 0
@@ -772,6 +782,7 @@ app.whenReady().then(async () => {
       }
     })
     req.on('error', () => {
+      if (isQuitting) return
       consecutiveFailures++
       if (consecutiveFailures >= 3 && !backendProcess) {
         console.log('[Watchdog] Backend appears down, triggering restart')
@@ -779,7 +790,9 @@ app.whenReady().then(async () => {
         backendCrashCount++
         if (backendCrashCount <= MAX_BACKEND_RESTARTS) {
           sendToRenderer('backend:restarting', backendCrashCount)
-          spawnBackend().then(() => pollBackendHealth(15, 1000))
+          spawnBackend().then(() => {
+            if (!isQuitting) return pollBackendHealth(15, 1000)
+          })
         } else {
           sendToRenderer('backend:fatal', 'Backend is unresponsive. Please restart the application.')
         }
@@ -790,16 +803,36 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
-  killBackend()
-  if (process.platform !== 'darwin') app.quit()
+  if (process.platform !== 'darwin') {
+    killBackend()
+    app.quit()
+  }
 })
 
 app.on('before-quit', () => {
+  isQuitting = true
   killBackend()
 })
 
-app.on('activate', () => {
+app.on('activate', async () => {
   if (BrowserWindow.getAllWindows().length === 0) {
     createWindow()
+    if (mainWindow) {
+      await new Promise<void>((resolve) => {
+        if (mainWindow!.webContents.isLoading()) {
+          mainWindow!.webContents.once('did-finish-load', () => {
+            setTimeout(() => { flushPendingIPC(); resolve() }, 300)
+          })
+        } else {
+          flushPendingIPC()
+          resolve()
+        }
+      })
+    }
+    if (isQuitting) return
+    if (!backendProcess && !(await isBackendHealthy())) {
+      await spawnBackend()
+    }
+    await pollBackendHealth(15, 1000)
   }
 })

@@ -117,12 +117,20 @@ def validate_app(app: Path, expected_version: str, arch_runner: ArchRunner = lip
         extensions = _extension_files(tree / "_internal")
         if not extensions:
             raise ValueError(f"no compiled .so/.dylib extensions found under {tree / '_internal'}")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from fix_macos_macho_zerofill import find_bad_zerofill_sections
+
         extension_arches = {}
+        bad_zerofill: list[str] = []
         for extension in extensions:
             arches = require_arches(extension, {macho}, arch_runner)
             if ("arm64" if macho == "x86_64" else "x86_64") in arches:
                 raise ValueError(f"cross-architecture extension contamination: {extension}")
+            if not extension.is_symlink() and find_bad_zerofill_sections(extension.read_bytes()):
+                bad_zerofill.append(str(extension.relative_to(tree)))
             extension_arches[str(extension.relative_to(tree))] = sorted(arches)
+        if bad_zerofill:
+            raise ValueError(f"non-zero Mach-O zero-fill section offsets in {name}: {bad_zerofill[:5]}")
         backend_receipts[name] = {"binary_arches": [macho], "extensions": extension_arches}
     return {
         "app": str(app),

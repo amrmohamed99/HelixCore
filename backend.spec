@@ -278,10 +278,20 @@ if not backend_source_datas:  # pragma: no cover - build-time guard
 #  Data files — templates, type stubs, etc. that packages ship                 #
 # --------------------------------------------------------------------------- #
 
+def _optional_data_files(package_name: str):
+    """Collect package data files when the optional dependency is installed."""
+    try:
+        return collect_data_files(package_name)
+    except Exception:
+        return []
+
+
 datas = [
     *collect_data_files('pydantic'),
     *collect_data_files('certifi'),
     *collect_data_files('meeko'),  # Bundled residue chem templates JSON
+    *_optional_data_files('Bio'),  # Bio.Align.substitution_matrices/data used by Meeko/ProDy
+    *_optional_data_files('prody'),
     *collect_data_files('rdkit'),  # Wheel layout: feature definitions, descriptors, templates
 
     # conda layout: the same trees, from $PREFIX/share/RDKit. Empty otherwise.

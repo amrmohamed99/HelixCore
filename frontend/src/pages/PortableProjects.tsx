@@ -295,7 +295,7 @@ export default function PortableProjects({ migration, onMigrationHandled }: {
                 })}</ul>}
             </section>
           </details>
-          <ProjectLibrary key={active.project_id} project={active} disabled={busy || !!form} onChange={put}
+          <ProjectLibrary key={`library-${active.project_id}`} project={active} disabled={busy || !!form} onChange={put}
             onSaving={setLibrarySaving} />
           {active.artifacts.some((artifact) => artifact.role === 'structure_source') && <details>
             <summary>Source and preparation files kept in the archive</summary>
@@ -324,7 +324,7 @@ export default function PortableProjects({ migration, onMigrationHandled }: {
             </label>
             <p className={p.description}>If a record has no value for this property, use its title or the filename and record number.</p>
           </details>}
-          <details key={active.project_id}>
+          <details key={`provider-${active.project_id}`}>
             <summary>Add from a database</summary>
             <form className={p.details} aria-label="Database import" onSubmit={(event) => {
               event.preventDefault()

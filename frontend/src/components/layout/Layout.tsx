@@ -81,7 +81,11 @@ const TOUR_STEPS: TourStep[] = [
   },
 ]
 
-export default function Layout() {
+interface LayoutProps {
+  onboardingActive?: boolean
+}
+
+export default function Layout({ onboardingActive = false }: LayoutProps) {
   const location = useLocation()
   const { valid: wsValid, error: wsError, revalidate: wsRevalidate } = useWorkspace()
   const [showTour, setShowTour] = useState(
@@ -120,7 +124,7 @@ export default function Layout() {
       </div>
       <FloatingJobTracker />
       <Statusbar />
-      {showTour && <GuidedTour steps={TOUR_STEPS} onComplete={completeTour} />}
+      {!onboardingActive && showTour && <GuidedTour steps={TOUR_STEPS} onComplete={completeTour} />}
       {!wsValid && (
         <WorkspaceError
           error={wsError}

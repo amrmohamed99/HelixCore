@@ -2,9 +2,9 @@
   height: var(--titlebar-height);
   background: var(--bg-titlebar);
   border-bottom: 1px solid var(--border);
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   padding: 0 12px;
   user-select: none;
   flex-shrink: 0;
@@ -14,8 +14,7 @@
 .left {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 200px;
+  min-width: 72px;
 }
 
 .logo {
@@ -48,9 +47,9 @@
 }
 
 .center {
-  flex: 1;
   display: flex;
   justify-content: center;
+  align-items: center;
 }
 
 .statusPill {
@@ -81,8 +80,7 @@
 .right {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 200px;
+  gap: 8px;
   justify-content: flex-end;
 }
 
