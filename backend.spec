@@ -78,6 +78,32 @@ USE_UPX = IS_WINDOWS
 # corrupting conda-built shared objects, so it stays opt-in on every platform.
 STRIP_SYMBOLS = os.environ.get("HELIX_PYI_STRIP", "").lower() in ("1", "true", "yes")
 
+def _macos_elf_prody_modules():
+    """Exclude stray Linux ELF .so files shipped inside ProDy's wheel on macOS."""
+    if not IS_MACOS:
+        return set()
+    import importlib.util
+    spec = importlib.util.find_spec('prody')
+    if not spec or not spec.submodule_search_locations:
+        return set()
+    root = Path(spec.submodule_search_locations[0]).resolve()
+    bad = set()
+    for so in root.rglob('*.so'):
+        try:
+            with so.open('rb') as handle:
+                magic = handle.read(4)
+            if magic == b'\x7fELF':
+                rel = so.relative_to(root).with_suffix('')
+                mod = 'prody.' + '.'.join(rel.parts)
+                bad.add(mod)
+                print(f"[helix-spec] Excluding non-Mach-O ELF binary on macOS: {mod} ({so})")
+        except OSError:
+            pass
+    return bad
+
+
+_MACOS_EXCLUDED_ELF_MODULES = _macos_elf_prody_modules()
+
 # --------------------------------------------------------------------------- #
 #  Hidden imports — packages that PyInstaller can't detect automatically       #
 # --------------------------------------------------------------------------- #
@@ -101,7 +127,7 @@ hidden = [
     *collect_submodules('rdkit'),
     *collect_submodules('numpy'),
     *collect_submodules('meeko'),
-    *collect_submodules('prody'),
+    *collect_submodules('prody', filter=lambda name: name not in _MACOS_EXCLUDED_ELF_MODULES),
     *collect_submodules('scipy.linalg'),
     *collect_submodules('scipy.special'),
     *collect_submodules('scipy.spatial'),
@@ -371,6 +397,7 @@ a = Analysis(
         'scipy.signal',
         'scipy.io',
         'scipy.odr',
+        *sorted(_MACOS_EXCLUDED_ELF_MODULES),
     ],
     noarchive=False,
 )
