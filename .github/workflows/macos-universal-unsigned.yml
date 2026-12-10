@@ -61,6 +61,7 @@ jobs:
           } > "$RUNNER_TEMP/macos-build-host.txt"
           python scripts/check_macos_build_host.py --arch "$TARGET_ARCH"
           python scripts/test_macos_package_preflight.py -q
+          python -m pip install --disable-pip-version-check pyyaml==6.0.2
           python scripts/test_macos_universal_unsigned.py -q
           python scripts/stage_macos_tools.py --arch "$TARGET_ARCH"
           test "$(xcrun lipo -archs "macos-tools/$TARGET_ARCH/vina")" = "$TARGET_MACHO"
@@ -85,7 +86,6 @@ jobs:
       # GitHub artifact transport does not preserve executable bits or symlinks;
       # tar each tree before upload so the package job receives a faithful slice.
       - name: Tar native inputs and receipts
-        if: always()
         run: |
           tar -czf "$RUNNER_TEMP/helix-backend-${TARGET_ARCH}.tar.gz" \
             -C "$RUNNER_TEMP/helix-dist" backend
