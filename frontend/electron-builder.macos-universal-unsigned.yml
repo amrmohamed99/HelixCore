@@ -44,7 +44,7 @@ extraResources:
     to: icon.png
 
 mac:
-  icon: resources/icon.png
+  icon: resources/icon.icns.png
   category: public.app-category.education
   target:
     - target: dmg
