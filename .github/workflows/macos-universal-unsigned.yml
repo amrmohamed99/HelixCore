@@ -1,0 +1,228 @@
+name: macOS Universal unsigned package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  native-backend:
+    name: Native backend (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+            macho: x86_64
+          - runner: macos-15
+            arch: arm64
+            macho: arm64
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
+      TARGET_MACHO: ${{ matrix.macho }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.lock.txt
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies for offline checks
+        working-directory: frontend
+        run: npm ci
+
+      - name: Check native host, preflight, and stage official Vina
+        run: |
+          {
+            printf 'commit=%s\n' "$GITHUB_SHA"
+            sw_vers
+            uname -m
+            xcodebuild -version
+          } > "$RUNNER_TEMP/macos-build-host.txt"
+          python scripts/check_macos_build_host.py --arch "$TARGET_ARCH"
+          python scripts/test_macos_package_preflight.py -q
+          python scripts/test_macos_universal_unsigned.py -q
+          python scripts/stage_macos_tools.py --arch "$TARGET_ARCH"
+          test "$(xcrun lipo -archs "macos-tools/$TARGET_ARCH/vina")" = "$TARGET_MACHO"
+          "macos-tools/$TARGET_ARCH/vina" --version
+
+      - name: Install pinned backend and freeze dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r backend/requirements.lock.txt pyinstaller==6.20.0
+          python -m pip check
+          python -c 'import numpy, scipy, prody, gemmi, sklearn, meeko, rdkit'
+          python -m pip list --format=freeze > "$RUNNER_TEMP/macos-pip-freeze.txt"
+          python -m PyInstaller --noconfirm --distpath "$RUNNER_TEMP/helix-dist" \
+            --workpath "$RUNNER_TEMP/helix-build" backend.spec
+
+      - name: Verify and smoke-test frozen backend
+        run: |
+          backend="$RUNNER_TEMP/helix-dist/backend/backend"
+          test "$(xcrun lipo -archs "$backend")" = "$TARGET_MACHO"
+          python scripts/smoke_frozen_backend.py --backend "$backend" --tools "macos-tools/$TARGET_ARCH" \
+            --log "$RUNNER_TEMP/macos-backend-smoke.log" | tee "$RUNNER_TEMP/macos-backend-smoke.json"
+
+      # GitHub artifact transport does not preserve executable bits or symlinks;
+      # tar each tree before upload so the package job receives a faithful slice.
+      - name: Tar native inputs and receipts
+        if: always()
+        run: |
+          tar -czf "$RUNNER_TEMP/helix-backend-${TARGET_ARCH}.tar.gz" \
+            -C "$RUNNER_TEMP/helix-dist" backend
+          tar -czf "$RUNNER_TEMP/helix-tools-${TARGET_ARCH}.tar.gz" \
+            -C "$GITHUB_WORKSPACE" "macos-tools/$TARGET_ARCH"
+
+      - name: Upload native inputs and receipts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-universal-native-${{ matrix.arch }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/helix-backend-${{ matrix.arch }}.tar.gz
+            ${{ runner.temp }}/helix-tools-${{ matrix.arch }}.tar.gz
+            ${{ runner.temp }}/macos-build-host.txt
+            ${{ runner.temp }}/macos-pip-freeze.txt
+            ${{ runner.temp }}/macos-backend-smoke.log
+            ${{ runner.temp }}/macos-backend-smoke.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  package-universal:
+    name: Package Universal unsigned DMG
+    needs: native-backend
+    runs-on: macos-15
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Download native x64 inputs
+        uses: actions/download-artifact@v6
+        with:
+          name: macos-universal-native-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/native-x64
+
+      - name: Download native arm64 inputs
+        uses: actions/download-artifact@v6
+        with:
+          name: macos-universal-native-arm64-${{ github.sha }}
+          path: ${{ runner.temp }}/native-arm64
+
+      - name: Untar native slices
+        run: |
+          tar -xzf "$RUNNER_TEMP/native-x64/helix-backend-x64.tar.gz" -C "$RUNNER_TEMP/native-x64"
+          tar -xzf "$RUNNER_TEMP/native-x64/helix-tools-x64.tar.gz" -C "$RUNNER_TEMP/native-x64"
+          tar -xzf "$RUNNER_TEMP/native-arm64/helix-backend-arm64.tar.gz" -C "$RUNNER_TEMP/native-arm64"
+          tar -xzf "$RUNNER_TEMP/native-arm64/helix-tools-arm64.tar.gz" -C "$RUNNER_TEMP/native-arm64"
+
+      - name: Build unsigned Universal DMG
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          output="$RUNNER_TEMP/helixcore-universal-output"
+          HELIX_RELEASE_COMMIT="$GITHUB_SHA" bash scripts/build_macos_universal_unsigned.sh \
+            --x64-backend "$RUNNER_TEMP/native-x64/backend" \
+            --arm64-backend "$RUNNER_TEMP/native-arm64/backend" \
+            --x64-tools "$RUNNER_TEMP/native-x64/macos-tools/x64" \
+            --arm64-tools "$RUNNER_TEMP/native-arm64/macos-tools/arm64" \
+            --output "$output"
+
+      - name: Upload Universal unsigned artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-universal-unsigned-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/helixcore-universal-output/HelixCore-1.0.0-macos-universal.dmg
+            ${{ runner.temp }}/helixcore-universal-output/SHA256SUMS.txt
+            ${{ runner.temp }}/helixcore-universal-output/build-environment.txt
+            ${{ runner.temp }}/helixcore-universal-output/unsigned-status.txt
+          retention-days: 14
+
+  verify-dmg-native:
+    name: Verify packaged DMG (${{ matrix.arch }})
+    needs: package-universal
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+          - runner: macos-15
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - uses: actions/download-artifact@v6
+        with:
+          name: macos-universal-unsigned-${{ github.sha }}
+          path: packaged
+
+      - name: Verify checksum and run native packaged smoke test
+        run: |
+          cd packaged
+          shasum -a 256 -c SHA256SUMS.txt
+          python "$GITHUB_WORKSPACE/scripts/smoke_macos_universal_dmg.py" \
+            --dmg "$PWD/HelixCore-1.0.0-macos-universal.dmg" \
+            --arch "${{ matrix.arch }}" --expected-version 1.0.0 \
+            --json-out "$PWD/smoke-${{ matrix.arch }}.json" \
+            --log "$PWD/smoke-${{ matrix.arch }}.log"
+
+      - name: Upload native packaged smoke receipts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-universal-smoke-${{ matrix.arch }}-${{ github.sha }}
+          path: |
+            packaged/smoke-${{ matrix.arch }}.json
+            packaged/smoke-${{ matrix.arch }}.log
+          if-no-files-found: ignore
+          retention-days: 14

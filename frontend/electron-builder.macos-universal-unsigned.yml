@@ -1,0 +1,67 @@
+appId: com.helixcore.drugdiscovery
+productName: Helix Core
+copyright: Copyright © 2026 Amr Mohamed
+
+directories:
+  output: release
+  buildResources: resources
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - "!node_modules/**"
+
+electronLanguages:
+  - en-US
+
+asar: true
+compression: maximum
+
+# HELIX_UNIVERSAL_STAGE is an absolute temporary directory supplied by
+# build_macos_universal_unsigned.sh. Both thin apps receive the same two
+# architecture trees. @electron/universal therefore sees the same relative
+# paths in both apps; x64ArchFiles exempts these deliberately thin Mach-O
+# payloads from an attempted lipo merge. The runtime selects backend/<arch>.
+extraResources:
+  - from: "${env.HELIX_UNIVERSAL_STAGE}/backend/x64"
+    to: backend/x64
+    filter:
+      - "**/*"
+  - from: "${env.HELIX_UNIVERSAL_STAGE}/backend/arm64"
+    to: backend/arm64
+    filter:
+      - "**/*"
+  - from: "${env.HELIX_UNIVERSAL_STAGE}/tools"
+    to: tools
+    filter:
+      - vina
+      - LICENSE.AutoDock-Vina.txt
+  - from: ../LICENSE
+    to: licenses/HelixCore-MIT.txt
+  - from: ../THIRD_PARTY_LICENSES.md
+    to: licenses/THIRD_PARTY_LICENSES.md
+  - from: resources/icon.png
+    to: icon.png
+
+mac:
+  icon: resources/icon.png
+  category: public.app-category.education
+  target:
+    - target: dmg
+      arch:
+        - universal
+  hardenedRuntime: false
+  forceCodeSigning: false
+  identity: null
+  notarize: false
+  mergeASARs: true
+  # These are extraResources (outside app.asar), but the universal merger
+  # still inspects their Mach-O files. They intentionally remain thin and are
+  # present byte-for-byte in both temporary apps, so skip lipo for this tree.
+  x64ArchFiles: "**/Resources/backend/**/*"
+  singleArchFiles: "**/*"
+
+dmg:
+  artifactName: "HelixCore-${version}-macos-universal.${ext}"
+  sign: false
+  writeUpdateInfo: false

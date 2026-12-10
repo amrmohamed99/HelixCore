@@ -186,11 +186,17 @@ async function spawnBackend(): Promise<void> {
     )
   } else {
     /* Production — launch the PyInstaller-bundled backend binary */
-    const backendExe = path.join(
-      projectRoot,
-      'backend',
-      process.platform === 'win32' ? 'backend.exe' : 'backend'
-    )
+    const backendName = process.platform === 'win32' ? 'backend.exe' : 'backend'
+    const standardBackendExe = path.join(projectRoot, 'backend', backendName)
+    /* The unsigned universal macOS bundle carries both frozen backend trees.
+       Keep the signed/single-arch layout unchanged, but prefer the native slice
+       when it is present and retain the legacy Resources/backend/backend fallback. */
+    const backendExe = process.platform === 'darwin'
+      ? (() => {
+          const archBackendExe = path.join(projectRoot, 'backend', process.arch, backendName)
+          return fs.existsSync(archBackendExe) ? archBackendExe : standardBackendExe
+        })()
+      : standardBackendExe
     backendProcess = spawn(backendExe, [], {
       cwd: path.join(projectRoot, 'backend'),
       env,
