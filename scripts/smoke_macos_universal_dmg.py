@@ -149,7 +149,7 @@ def mounted_app(dmg: Path | None, app: Path | None) -> Iterator[Path]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=300,
         )
         attached = True
         apps = sorted(mountpoint.glob("*.app"))
