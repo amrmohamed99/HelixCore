@@ -58,7 +58,9 @@ mac:
   # These are extraResources (outside app.asar), but the universal merger
   # still inspects their Mach-O files. They intentionally remain thin and are
   # present byte-for-byte in both temporary apps, so skip lipo for this tree.
-  x64ArchFiles: "**/Resources/backend/**/*"
+  # Include dot-directories like PIL/.dylibs and scipy/.dylibs because
+  # @electron/universal calls minimatch without dot:true.
+  x64ArchFiles: "**/Resources/backend/{*,**/*,**/.*/**/*,**/.*/**/.*/**/*,**/.*/**/.*}"
   singleArchFiles: "**/*"
 
 dmg:
