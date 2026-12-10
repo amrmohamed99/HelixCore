@@ -138,7 +138,10 @@ Gatekeeper warning (or use System Settings > Privacy & Security > Open Anyway)
 after verifying the published SHA-256 checksum.
 EOF
 
-export HELIX_UNIVERSAL_STAGE="$stage"
+# electron-builder joins extraResources.from with projectDir (frontend/) before
+# expanding ${env.*}, so pass HELIX_UNIVERSAL_STAGE relative to frontend/.
+stage_rel=$("$python" -c 'import os, sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$stage" "$repo/frontend")
+export HELIX_UNIVERSAL_STAGE="$stage_rel"
 export CSC_IDENTITY_AUTO_DISCOVERY=false
 (
   cd frontend
