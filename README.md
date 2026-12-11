@@ -12,11 +12,11 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT" />
-  <img src="https://img.shields.io/badge/version-1.0.0-informational?style=flat-square" alt="Version 1.0.0" />
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="Platforms: Windows and Linux" />
+  <a href="https://github.com/amrmohamed99/HelixCore/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/release-v1.0.0-informational?style=flat-square" alt="Release v1.0.0" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square" alt="Platforms: Windows, macOS, and Linux" />
   <img src="https://img.shields.io/badge/python-3.12%2B-green?style=flat-square" alt="Python 3.12+" />
   <img src="https://img.shields.io/badge/node-20%2B-green?style=flat-square" alt="Node 20+" />
-  <a href="https://doi.org/10.5281/zenodo.21646166"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.21646166.svg" alt="DOI: 10.5281/zenodo.21646166" /></a>
+  <a href="https://doi.org/10.5281/zenodo.25075026"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25075026.svg" alt="Software DOI: 10.5281/zenodo.25075026" /></a>
   <a href="https://doi.org/10.5281/zenodo.21647828"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.21647828.svg" alt="Evidence DOI: 10.5281/zenodo.21647828" /></a>
 </p>
 
@@ -40,7 +40,9 @@ HTTP endpoint.
 
 ## Table of Contents
 
+- [Interface & Scientific Showcase](#interface--scientific-showcase)
 - [Features](#features)
+- [Cross-Platform Verification & Benchmarks](#cross-platform-verification--benchmarks)
 - [Technology Stack](#technology-stack)
 - [Getting Started](#getting-started)
 - [Production Build](#production-build)
@@ -50,6 +52,16 @@ HTTP endpoint.
 - [Citation](#citation)
 - [License](#license)
 - [Acknowledgments](#acknowledgments)
+
+## Interface & Scientific Showcase
+
+| Mission Control & Pipeline Overview | Receptor Integrity Audit (PDB `3PTB`) |
+| :---: | :---: |
+| ![Helix Core Dashboard](docs/screenshots/01_dashboard.webp) | ![Receptor Integrity Audit](docs/screenshots/02_receptor_integrity.webp) |
+| **Binding Pocket & 3D Grid Calculation** | **100-Ligand Ranked Affinity Leaderboard** |
+| ![Binding Pocket Analysis](docs/screenshots/03_pocket_grid.webp) | ![Ranked Results Explorer](docs/screenshots/04_ranked_results.webp) |
+| **Interactive Mol\* 3D Complex & PLIP Contacts** | **3D Pharmacophore Modeling (Erlotinib)** |
+| ![Mol* 3D Complex Viewer](docs/screenshots/05_molstar_3d.webp) | ![3D Pharmacophore Modeling](docs/screenshots/06_pharmacophore_3d.webp) |
 
 ## Features
 
@@ -88,6 +100,24 @@ The backend exposes **29 routers / 76 documented HTTP operations + 1 WebSocket e
 the frontend provides real-time progress control, item-level failure reporting, and
 automated orchestration.
 
+## Cross-Platform Verification & Benchmarks
+
+Pre-built `v1.0.0` release packages (all compiled from verified commit `2fbce72` with SHA-256 checksums) are available on the **[GitHub Releases page](https://github.com/amrmohamed99/HelixCore/releases/tag/v1.0.0)**:
+
+| Platform | Release Package | Verification |
+|---|---|---|
+| **Windows 10/11 (`x64`)** | `HelixCore-1.0.0-portable.exe` | 12/12 packaged Playwright E2E PASS, 185-file SHA-256 tool check, frozen backend smoke PASS |
+| **macOS Universal (`arm64` + `x86_64`)** | `HelixCore-1.0.0-macos-universal.dmg` | Universal CI (native `arm64` + `x64` smoke) + full real-desktop `macOS 27.0` acceptance & 256-ligand endurance PASS |
+| **Linux (`x64`, glibc ≥ 2.35)** | `HelixCore-1.0.0-linux-x64.AppImage` & `.deb` | Ubuntu 22.04 build, Vina SHA-256 check, packaged backend smoke PASS, 20s `xvfb-run` launch smoke PASS |
+
+### Hardware Verification Summary (Apple Silicon M1, 8C / 8 GB, `macOS 27.0`)
+
+Measured on the packaged `v1.0.0` app using native Meeko `0.7.1`, RDKit, and bundled AutoDock Vina `v1.2.6` (`seed=42`):
+
+- **Non-Covalent Redocking Accuracy (`exhaustiveness=16`, blind from PubChem 3D conformers):** Recovered crystal poses within `< 2.0 Å` symmetry-corrected heavy-atom RMSD at Rank #1 on **`3PTB` (`0.392 Å`)**, **`1HSG` 45-atom HIV-1 Protease/Indinavir (`0.574 Å`)**, and **`3ERT` (`1.294 Å`)**, and within Best-of-9 on **`1M17` (`1.133 Å`, Rank #3)**; water- and dimer-mediated **`6W63`** yielded `4.447 Å` under standard water-stripped monomeric docking. Repeated `seed=42` runs achieved **`5/5` exact bitwise determinism (`Δ = 0.000000 kcal/mol`)**.
+- **Orchestration Overhead vs. Raw AutoDock Vina CLI (20 FDA drugs on `3PTB`, `4 × 2` cores):** **`134.92 s`** (`Helix Core` native `arm64`) vs. **`129.83 s`** (raw Vina CLI) — **`+3.92%` total overhead** with **`0.000000 kcal/mol` max score delta across all 20 ligands**. Native `arm64` ran **`1.43×` faster** than Rosetta 2 `x86_64` (`193.35 s`) with `4.78×` faster cold startup.
+- **Sustained Max-Capacity Endurance (`256/256` PubChem drugs, `MAX_PAIRS=256`):** **`256/256` succeeded (`0` failures)** in `1,367.1 s` (**`11.24 ligands/min` / `674 ligands/hr`**) with flat backend RSS (`316.8 MB` early → `296.7 MB` late, zero memory leak) and `0` leftover processes after quit or mid-batch cancellation.
+
 ## Technology Stack
 
 | Layer | Technologies |
@@ -95,7 +125,7 @@ automated orchestration.
 | **Frontend** | React 18, TypeScript 5.6, Electron 43, Vite 6, Mol\*, D3 |
 | **Backend** | FastAPI, Uvicorn, Pydantic 2, SSE + WebSocket streaming |
 | **Science** | RDKit, AutoDock Vina, Open Babel, Meeko, NumPy, SciPy, scikit-learn, ProDy, Gemmi |
-| **Packaging** | PyInstaller backend; electron-builder Windows portable, Linux AppImage and deb |
+| **Packaging** | PyInstaller backend; electron-builder Windows portable, macOS Universal DMG (`arm64` + `x86_64`), Linux AppImage and deb |
 
 ## Getting Started
 
@@ -105,13 +135,17 @@ automated orchestration.
 - **Node.js 20+** with `npm`
 - **Windows 10/11 (64-bit)** — the portable application bundles the verified Windows
   tool set (see [Bundled Tools](#bundled-tools--third-party-licenses)).
+- **macOS (Apple Silicon `arm64` or Intel `x86_64`)** — the Universal DMG bundles native
+  `arm64` and `x86_64` frozen backends, Meeko `0.7.1`, RDKit, and universal AutoDock Vina
+  `v1.2.6`. Because this open-source release is unsigned, allow first launch via
+  **System Settings → Privacy & Security → Open Anyway** (or
+  `xattr -dr com.apple.quarantine "/Applications/Helix Core.app"`).
 - **Linux x86-64 with glibc 2.35+** — the AppImage and Debian package bundle the
   official AutoDock Vina 1.2.6 Linux binary. Open Babel 3.1.1 must be installed
   on the host; the `.deb` declares it as a package dependency.
 
-> Ubuntu Electron execution is covered by CI, and the Linux packaging workflow runs
-> the full end-to-end suite against the production AppImage payload. macOS remains
-> best-effort and is not currently a release target.
+> All three desktop targets (Windows x64, macOS Universal, and Linux x64) are covered
+> by automated CI and release verification workflows.
 
 ### Install & run (development)
 
@@ -279,14 +313,14 @@ Participation is covered by the **[Code of Conduct](CODE_OF_CONDUCT.md)**.
 ## Citation
 
 If you use Helix Core in academic work, please cite it. Machine-readable metadata is in
-**[CITATION.cff](CITATION.cff)**. The evaluated v3.0.0 source release is permanently
-archived on Zenodo:
+**[CITATION.cff](CITATION.cff)**. The `v1.0.0` release is permanently archived on Zenodo
+(concept DOI for all versions: `10.5281/zenodo.21646165`):
 
 > Alhfnawy, A. M. (2026). *Helix Core: an open-source desktop platform for
-> computational drug discovery* (Version 3.0.0) [Computer software]. Zenodo.
-> https://doi.org/10.5281/zenodo.21646166
+> computational drug discovery* (Version 1.0.0) [Computer software]. Zenodo.
+> https://doi.org/10.5281/zenodo.25075026
 
-The content-addressed scientific evaluation evidence for v3.0.0—including raw benchmark
+The content-addressed scientific evaluation evidence—including raw benchmark
 outputs, manifests, validators, provenance records, and checksums—is archived separately:
 
 > Alhfnawy, A. M. (2026). *Helix Core v3.0.0 scientific evaluation evidence:
