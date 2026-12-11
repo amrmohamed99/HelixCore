@@ -55,6 +55,17 @@ HTTP endpoint.
 
 ## Interface & Scientific Showcase
 
+<p align="center">
+  <a href="https://github.com/amrmohamed99/HelixCore/releases/download/v1.0.0/HelixCore-1.0.0-100Ligand-60fps-Demo.mp4">
+    <img src="docs/screenshots/helixcore_100ligand_demo.webp" alt="Helix Core v1.0.0 — Live 100-Ligand FDA Virtual Screening & 60 FPS Mol* 3D Demo" width="100%" />
+  </a>
+  <br/>
+  <sub>
+    <strong>Live 100-Ligand FDA Drug Virtual Screening on Apple M1 (macOS 27.0)</strong> — 100/100 succeeded in 623.8 s (9.62 lig/min) with real-time 60 FPS Mol* 3D inspection.<br/>
+    ▶ <a href="https://github.com/amrmohamed99/HelixCore/releases/download/v1.0.0/HelixCore-1.0.0-100Ligand-60fps-Demo.mp4"><strong>Watch / Download Full 1080p 60 FPS Demo Video (MP4, 18.3 MiB, 2m 23s)</strong></a>
+  </sub>
+</p>
+
 | Mission Control & Pipeline Overview | Receptor Integrity Audit (PDB `3PTB`) |
 | :---: | :---: |
 | ![Helix Core Dashboard](docs/screenshots/01_dashboard.webp) | ![Receptor Integrity Audit](docs/screenshots/02_receptor_integrity.webp) |
