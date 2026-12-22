@@ -22,20 +22,34 @@ def _collect_results_data(results_dir: str) -> list[dict]:
     if not os.path.isdir(results_dir):
         return sections
 
+    manifest_path = os.path.join(results_dir, "pipeline_manifest.json")
+    manifest_scores = {}
+    if os.path.isfile(manifest_path):
+        try:
+            with open(manifest_path, "r", encoding="utf-8") as handle:
+                manifest = json.load(handle)
+            for run in manifest.get("runs", []):
+                if run.get("output_path") and run.get("score") is not None:
+                    manifest_scores[os.path.basename(run["output_path"])] = float(run["score"])
+        except (OSError, ValueError, TypeError):
+            manifest_scores = {}
+
     for fname in sorted(os.listdir(results_dir)):
         if fname.endswith("_out.pdbqt"):
             name = fname.replace("_out.pdbqt", "")
             log_path = os.path.join(results_dir, fname.replace("_out.pdbqt", "_log.log"))
             score = None
+            score = manifest_scores.get(fname)
             if os.path.isfile(log_path):
                 with open(log_path, "r") as f:
                     for line in f:
                         parts = line.strip().split()
                         if len(parts) >= 2 and parts[0] == "1":
-                            try:
-                                score = float(parts[1])
-                            except ValueError:
-                                pass
+                            if score is None:
+                                try:
+                                    score = float(parts[1])
+                                except ValueError:
+                                    pass
                             break
             candidates.append({"name": name, "score": score})
 

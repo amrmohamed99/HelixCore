@@ -5,9 +5,11 @@ Includes SSE streaming variants for real-time progress.
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import subprocess
+import time
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
@@ -22,6 +24,16 @@ from backend.services.sse import ProgressEmitter
 
 router = APIRouter()
 _VINA_CPU = str(max(1, min((os.cpu_count() or 4) - 1, 8)))
+
+
+def _sha256(path: str) -> str | None:
+    if not os.path.isfile(path):
+        return None
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 try:
     from rdkit import Chem
@@ -135,6 +147,36 @@ async def run_pipeline(req: PipelineRequest):
         if score_value is None:
             raise RuntimeError("Vina completed without a parseable score")
         score = str(score_value)
+
+        # Persist the parsed score and immutable run provenance so the Results
+        # report route can consume the same end-to-end pipeline run.
+        manifest_path = os.path.join(work_dir, "pipeline_manifest.json")
+        manifest = {"schema": "helixcore/pipeline-manifest/v1", "runs": []}
+        if os.path.isfile(manifest_path):
+            try:
+                with open(manifest_path, "r", encoding="utf-8") as handle:
+                    manifest = json.load(handle)
+            except (OSError, ValueError):
+                manifest = {"schema": "helixcore/pipeline-manifest/v1", "runs": []}
+        manifest.setdefault("schema", "helixcore/pipeline-manifest/v1")
+        manifest.setdefault("runs", [])
+        manifest["runs"].append({
+            "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "name": name,
+            "score": score_value,
+            "receptor": req.receptor,
+            "config": req.config,
+            "receptor_sha256": _sha256(req.receptor),
+            "config_sha256": _sha256(req.config),
+            "ligand_pdb": pdb_path,
+            "ligand_pdbqt": pdbqt_path,
+            "ligand_pdbqt_sha256": _sha256(pdbqt_path),
+            "output_path": out_path,
+            "output_sha256": _sha256(out_path),
+            "settings": {"cpu": int(_VINA_CPU), "seed": 42},
+        })
+        with open(manifest_path, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle, indent=2)
 
         await job_manager.finish(job.id, "completed", f"Pipeline complete. Best score: {score} kcal/mol", progress=100)
         return PipelineResponse(
