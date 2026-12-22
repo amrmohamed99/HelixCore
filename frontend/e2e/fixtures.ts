@@ -26,6 +26,21 @@ async function assertUnusedBackendPort() {
   })
 }
 
+async function waitForUnusedBackendPort(timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs
+  let lastError: unknown
+  while (Date.now() < deadline) {
+    try {
+      await assertUnusedBackendPort()
+      return
+    } catch (error) {
+      lastError = error
+      await new Promise(resolve => setTimeout(resolve, 250))
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Backend port did not become available')
+}
+
 /**
  * Find the main BrowserWindow (not the splash).
  * The main window loads index.html which contains the React app.
@@ -120,7 +135,7 @@ export const test = base.extend<
         await waitForExit(8_000)
         if (!isExited()) { child.kill(); await waitForExit(5_000) }
         if (!isExited()) throw new Error('The test-owned Electron process did not exit.')
-        await assertUnusedBackendPort()
+        await waitForUnusedBackendPort()
       }
     },
     { scope: 'worker' },
