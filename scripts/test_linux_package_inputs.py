@@ -39,9 +39,15 @@ class LinuxPackageInputsTest(unittest.TestCase):
             path.write_bytes(b"resource")
         self.manifest = [(path.name, {"filename": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                                     "executable": path == self.vina}) for path in (self.vina, self.notice)]
-        self.enterContext(patch.object(guard, "load_tools", return_value=self.manifest))
-        self.enterContext(patch.object(guard.platform, "machine", return_value="x86_64"))
-        self.enterContext(patch.object(guard.sys, "platform", "linux"))
+        # Use explicit patchers for Python versions where TestCase.enterContext
+        # is unavailable (the GitHub Linux runner may use Python 3.10).
+        for patcher in (
+            patch.object(guard, "load_tools", return_value=self.manifest),
+            patch.object(guard.platform, "machine", return_value="x86_64"),
+            patch.object(guard.sys, "platform", "linux"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def check(self):
         guard.check_inputs(self.root, self.tools)
